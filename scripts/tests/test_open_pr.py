@@ -240,6 +240,18 @@ class OpenPrTest(ScriptCase):
         self.assertIn("feat(y): earlier merged change", result.stderr)
         self.assertFalse([c for c in self.gh_calls() if c["method"] == "POST"])
 
+    def test_new_commit_on_the_base_tip_reusing_an_earlier_base_subject_opens_the_pr(self):
+        self.commit("main.txt", "main\n", "feat(y): shared subject")
+        self.commit("other.txt", "other\n", "chore: later work")
+        sh("git", "push", "origin", "main", cwd=self.work)
+        sh("git", "checkout", "-b", "feat/x", cwd=self.work)
+        self.commit("feature.txt", "one\n", "feat(y): shared subject")
+
+        result = self.run_script("open-pr.py")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue([c for c in self.gh_calls() if c["method"] == "POST"])
+
     def test_origin_default_moved_after_clone_is_followed(self):
         self.feature_branch()
         sh("git", "branch", "-m", "main", "trunk", cwd=self.origin)
