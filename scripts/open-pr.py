@@ -403,7 +403,13 @@ def refuse_base_subject_repeat(base):
         return
     subject = git("log", "-1", "--format=%s", commits[0])
     lines = git("log", base, "--fixed-strings", f"--grep={subject}", "--format=%H %s").splitlines()
-    twins = [line.split(" ", 1)[0] for line in lines if line.split(" ", 1)[1:] == [subject]]
+    parent = git("rev-parse", f"{commits[0]}^", check=False)
+    twins = [
+        line.split(" ", 1)[0]
+        for line in lines
+        if line.split(" ", 1)[1:] == [subject]
+        and git("rev-parse", f"{line.split(' ', 1)[0]}^", check=False) == parent
+    ]
     if twins:
         raise Fail(
             f"the branch's one commit {commits[0]} has the subject {subject!r}, which commit "
