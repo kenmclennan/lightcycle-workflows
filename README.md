@@ -32,5 +32,6 @@ An item runs one workflow, named on the item (`lc new item "<title>" --workflow 
 | [`daily-summary`](docs/daily-summary.md) | none (scheduled) | Suggests a 07:00 schedule behind the `day-unsummarised` guard; writes a standup-ready list of the previous day's closes (Delivered / Fixed / Improved). Not enabled by the bundle. |
 | [`guidance-entry`](docs/guidance-entry.md) | code PR | Changes to the guidance repo: a writer writes, edits or retires entries, a mechanical check catches any that break `CONVENTIONS.md`, and the PR merges through the generic machinery. |
 | [`small-change`](docs/small-change.md) | code PR | A change small and low-risk enough that a spec and a separate agent review round would cost more than they'd catch: one stage scopes and codes straight from the item's brief, then the generic PR/CI machinery carries it to merge. |
+| [`large-change`](docs/large-change.md) | code PR | An agreed specify spec and plan are built one plan step at a time by an agent loop, each step reviewed fresh against the plan; then one PR, full CI once, an audit and a human spot-check before merge. |
 
 This repo is decoupled from the engine's release cadence: `lc upgrade` updates the engine code; `lc workflow upgrade` updates these workflows. They share only the `contract` version.
