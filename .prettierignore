@@ -6,6 +6,7 @@ workflows/bdd-driven.md
 workflows/bump-engine-pin.md
 workflows/daily-summary.md
 workflows/guidance-entry.md
+workflows/large-change.md
 workflows/material-audit.md
 workflows/ratchet-sweep.md
 workflows/retro-audit.md

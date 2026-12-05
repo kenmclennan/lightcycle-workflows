@@ -5,15 +5,17 @@ test-fan-sizing: implement-features resolve-conflict scope-and-code write-code
 spec-amendment-read: build-workflow implement-features review-code review-workflow write-code
 cross-item-gate: design-workflow scope-and-code spec-writer
 test-failure-kinds: implement-features resolve-conflict
-closing-note: build-workflow handle-feedback implement-features resolve-conflict scope-and-code watch-ci write-code guidance-writer
-remote-head-sync: amend-writer audit-engine-pin build-workflow check-entries design-workflow feature-writer guidance-writer implement-features resolve-conflict review-code review-conflict review-features review-workflow scope-and-code spec-writer watch-ci write-code
+closing-note: build-workflow handle-feedback implement-features resolve-conflict scope-and-code watch-ci write-code guidance-writer build-step
+remote-head-sync: amend-writer audit-engine-pin build-workflow check-entries design-workflow feature-writer guidance-writer implement-features resolve-conflict review-code review-conflict review-features review-workflow scope-and-code spec-writer watch-ci write-code load-plan build-step review-step finish-audit
 review-findings: review-code review-features review-workflow
 workflow-bundle-check: implement-features scope-and-code write-code
-base-ref: amend-writer audit-engine-pin build-workflow check-entries design-workflow feature-writer guidance-writer implement-features resolve-conflict review-code review-conflict review-features review-workflow scope-and-code spec-writer watch-ci write-code
-rework-request: spec-writer design-workflow write-code feature-writer implement-features amend-writer build-workflow scope-and-code guidance-writer audit-engine-pin
+base-ref: amend-writer audit-engine-pin build-workflow check-entries design-workflow feature-writer guidance-writer implement-features resolve-conflict review-code review-conflict review-features review-workflow scope-and-code spec-writer watch-ci write-code build-step finish-audit
+rework-request: spec-writer design-workflow write-code feature-writer implement-features amend-writer build-workflow scope-and-code guidance-writer audit-engine-pin build-step
 static-checks: implement-features scope-and-code write-code
 ci-failed-rework: write-code implement-features feature-writer amend-writer build-workflow scope-and-code audit-engine-pin
-set-work-aside: build-workflow implement-features scope-and-code write-code
+set-work-aside: build-workflow implement-features scope-and-code write-code build-step
 driver-check-write: spec-writer design-workflow
 driver-check-record: write-code build-workflow
 driver-check-review: review-code review-workflow
+build-ledger: load-plan build-step review-step finish-audit
+specify-read: load-plan build-step review-step finish-audit
