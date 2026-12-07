@@ -16,7 +16,7 @@ detail: [pr, report, in:audit, in:builder-choices, in:build-ledger, in:deferred-
 
 # Finish-review (you + driver)
 
-The build is complete: every plan step passed review, full CI ran green on the one PR, and a fresh audit read the whole change. The human spot-checks it from a digest the driver writes, rather than reading the whole diff, and answers yes or no. The driver runs this skill either way, to set it up and record the outcome.
+The build is complete: every pass of every plan step passed review, full CI ran green on the one PR, and a fresh audit read the whole change. The human spot-checks it from a digest the driver writes, rather than reading the whole diff, and answers yes or no. The driver runs this skill either way, to set it up and record the outcome.
 
 1. `lc show STEP`. The PR is on the phase run: take the `.runs` entry whose `pass` matches the step's `.pass` and whose `phase` is `code`, and open its `pr` on GitHub. Confirm CI is green on its head and every review comment is resolved.
 2. Write the digest for the human, from the spec and plan (their paths in the specs repo are the `spec` and `plan` artifacts; read them from its default branch), the PR's diff and the Detail tab:

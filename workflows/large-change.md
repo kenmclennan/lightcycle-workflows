@@ -1,5 +1,5 @@
 ---
-summary: agreed spec and plan to merged - an agent loop builds and reviews one plan step at a time, then one PR, one full CI run, an audit and a human spot-check
+summary: agreed spec and plan to merged - an agent loop builds each plan step one pass at a time, then one PR, one full CI run, an audit and a human spot-check
 when-to-use: a large, complex change whose specify spec and plan are already agreed, built as one PR with full CI only once
 ---
 
@@ -7,16 +7,17 @@ when-to-use: a large, complex change whose specify spec and plan are already agr
 
 One item, one id, one phase, one PR. The item's spec and plan were written and agreed with the
 specify skill and merged to the specs repo before the item was activated; `load-plan` checks they
-are agreed and starts the build. An agent loop then builds the plan's steps in order:
-`build-step` writes one step's acceptance test and makes it pass, verified with targeted tests
-only, then commits and pushes it at once; `review-step`, a fresh agent that reads only that step's
-diff against the plan, passes it or rejects it back. Progress lives in the `build-ledger` output.
-A step the plan cannot answer, or one rejected again with nothing new, parks at `stuck-review`,
-where the driver rules or the human amends the spec or plan and the build resumes. No PR exists
-until the last step passes, so no CI runs between steps. Then one PR opens and full CI runs once;
-a failure becomes a fix step in the same loop. `finish-audit` reads the whole change against the
-spec, plan and domain docs, and `finish-review` is the human's spot-check from a driver-written
-digest before the merge.
+are agreed and starts the build. An agent loop builds each plan step one pass at a time, a pass
+being one requirement the step names: `build-step` writes that requirement's acceptance test and
+makes it pass, verified with targeted tests only, then commits and pushes it at once;
+`review-step`, a fresh agent that reads only that pass's diff against the whole plan step, passes
+it or rejects it back. Progress lives in the `build-ledger` output. A pass the plan cannot answer,
+or one rejected again with nothing new, parks at `stuck-review`, where the driver rules or the
+human amends the spec or plan and the build resumes. No PR exists until the last pass of the last
+step passes, so no CI runs between passes. Then one PR opens and full CI runs once; a failure
+becomes a fix step in the same loop. `finish-audit` reads the whole change against the spec, plan
+and domain docs, and `finish-review` is the human's spot-check from a driver-written digest before
+the merge.
 
 entry: load-plan
 
