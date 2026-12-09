@@ -29,7 +29,7 @@ jobs:
         run: npx --yes prettier --check --prose-wrap=never $(git ls-files '*.md')
 
       - name: Lint markdown
-        run: npx --yes markdownlint-cli2 'steps/*.md' 'workflows/*.md' 'docs/*.md'
+        run: npx --yes markdownlint-cli2 $(git ls-files '*.md')
 
       - uses: astral-sh/setup-uv@v5
 

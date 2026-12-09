@@ -4,7 +4,7 @@ The built-in workflow source for [lightcycle](https://github.com/kenmclennan/lig
 
 It is an ordinary workflow source, following the structural convention any source uses:
 
-```
+```text
 source.toml            # manifest: name, contract, description
 workflows/*.md         # the flow graphs (entry, edges, hooks, requires, workspace)
 steps/*.md             # the steps the workflows reference (shared within this bundle)
