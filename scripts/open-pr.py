@@ -10,6 +10,10 @@ import gitproc
 
 BODY_OPEN = "<!-- lc:body -->"
 BODY_CLOSE = "<!-- /lc:body -->"
+STATUS_OPEN = "<!-- lc:status -->"
+STATUS_CLOSE = "<!-- /lc:status -->"
+STATUS_HEADING = "**Waiting on the driver**"
+STATUS_LINE = re.compile(r"^\s*- \[[ xX]\] <!-- lc:key=(\S+) -->")
 CODE_PHASES = ("code", "change")
 ROBOT = "\U0001F916"
 
@@ -159,28 +163,111 @@ def managed_block(quote, stage, code):
     return f"\n{message}{quote_block(quote, stage)}\n"
 
 
-def new_body(item, quote, stage, code):
-    return f"<!-- lc:item={item} -->\n{BODY_OPEN}{managed_block(quote, stage, code)}{BODY_CLOSE}"
+class Context:
+    def __init__(self, quote, stage, code, status=None, rendered=None):
+        self.quote = quote
+        self.stage = stage
+        self.code = code
+        self.status = status or {}
+        self.rendered = rendered or {}
+        self.to_render = []
 
 
-def resync_body(body, item, quote, stage, code):
-    start = body.find(BODY_OPEN)
-    end = body.find(BODY_CLOSE)
-    if start == -1 or end == -1 or end < start:
-        return None
-    head = body[:start]
+def render_body_block(inner, ctx):
+    return managed_block(ctx.quote, ctx.stage, ctx.code)
+
+
+def one_line(value):
+    return " ".join(value.split())
+
+
+def render_status_block(inner, ctx):
+    lines = inner.strip("\n").split("\n") if inner and inner.strip() else []
+    present = set()
+    for line in lines:
+        match = STATUS_LINE.match(line)
+        if match:
+            present.add(match.group(1))
+    added = []
+    for key, value in ctx.status.items():
+        if key not in present and key not in ctx.rendered:
+            added.append(f"- [ ] <!-- lc:key={key} --> {one_line(value)}")
+            present.add(key)
+    ctx.to_render = [k for k in ctx.status if k in present and k not in ctx.rendered]
+    if inner is None:
+        if not added:
+            return None
+        lines = [STATUS_HEADING]
+    elif not added:
+        return inner
+    return "\n" + "\n".join(lines + added) + "\n"
+
+
+BLOCKS = (
+    ("body", BODY_OPEN, BODY_CLOSE, render_body_block),
+    ("status", STATUS_OPEN, STATUS_CLOSE, render_status_block),
+)
+
+
+def block_span(body, open_marker, close_marker):
+    start = body.find(open_marker)
+    if start == -1:
+        return None, body.find(close_marker) != -1
+    end = body.find(close_marker, start + len(open_marker))
+    if end == -1:
+        return None, True
+    return (start, end), False
+
+
+def apply_blocks(body, ctx, create_missing=True):
+    skipped = []
+    anchor = None
+    for name, open_marker, close_marker, render in BLOCKS:
+        span, broken = block_span(body, open_marker, close_marker)
+        if broken:
+            skipped.append(name)
+            anchor = None
+            continue
+        if span:
+            start, end = span
+            inner = body[start + len(open_marker):end]
+            new_inner = render(inner, ctx)
+            body = body[:start] + open_marker + new_inner + body[end:]
+            anchor = start + len(open_marker) + len(new_inner) + len(close_marker)
+        elif create_missing and anchor is not None:
+            new_inner = render(None, ctx)
+            if new_inner is not None:
+                block = f"\n{open_marker}{new_inner}{close_marker}"
+                body = body[:anchor] + block + body[anchor:]
+                anchor += len(block)
+    return body, skipped
+
+
+def new_body(item, ctx):
+    base = f"<!-- lc:item={item} -->\n{BODY_OPEN}{managed_block(ctx.quote, ctx.stage, ctx.code)}{BODY_CLOSE}"
+    body, _ = apply_blocks(base, ctx)
+    return body
+
+
+def resync_body(body, item, ctx):
+    span, broken = block_span(body, BODY_OPEN, BODY_CLOSE)
+    if broken:
+        return None, ["body"]
+    if span is None:
+        return None, []
     if f"<!-- lc:item={item} -->" not in body:
-        head += f"<!-- lc:item={item} -->\n"
-    return head + BODY_OPEN + managed_block(quote, stage, code) + body[end:]
+        start = span[0]
+        body = body[:start] + f"<!-- lc:item={item} -->\n" + body[start:]
+    return apply_blocks(body, ctx)
 
 
-def resync_existing(pr, owner, repo, item, quote, stage, code):
+def resync_existing(pr, owner, repo, item, ctx):
     num = pr["number"]
     path = f"repos/{owner}/{repo}/pulls/{num}"
     current = gh_json(path)[0]
     fields = {}
     current_body = current.get("body") or ""
-    updated = resync_body(current_body, item, quote, stage, code)
+    updated, skipped = resync_body(current_body, item, ctx)
     if updated is not None and updated != current_body:
         fields["body"] = updated
     title = git("log", "-1", "--format=%s")
@@ -188,6 +275,7 @@ def resync_existing(pr, owner, repo, item, quote, stage, code):
         fields["title"] = title
     if fields:
         gh_write(path, fields, method="PATCH")
+    return skipped
 
 
 def base_ref():
@@ -204,11 +292,11 @@ def base_branch():
     return base_ref().split("/", 1)[1]
 
 
-def create_pr(owner, repo, branch, item, quote, stage, code):
+def create_pr(owner, repo, branch, item, ctx):
     title = git("log", "-1", "--format=%s")
     fields = {
         "title": title,
-        "body": new_body(item, quote, stage, code),
+        "body": new_body(item, ctx),
         "head": branch,
         "base": base_branch(),
     }
@@ -463,6 +551,14 @@ def main():
         None,
     )
 
+    ctx = Context(
+        quote,
+        stage,
+        code,
+        latest_records(step, "review-status"),
+        latest_records(step, "review-status-rendered"),
+    )
+
     abort_stale_rebase()
     branch = git("branch", "--show-current")
     if not branch:
@@ -485,7 +581,8 @@ def main():
     existing = find_pr(owner, repo, branch)
     if existing:
         git("push", "--force-with-lease", "-u", "origin", branch)
-        resync_existing(existing, owner, repo, item, quote, stage, code)
+        skipped = resync_existing(existing, owner, repo, item, ctx)
+        notes.extend(f"managed block {name} skipped: its markers are unpaired" for name in skipped)
         url, num = existing["html_url"], existing["number"]
         if recorded != url:
             run(["lc", "attach", item, "pr", url])
@@ -500,11 +597,18 @@ def main():
         if conflict:
             return conflict
         git("push", "--force-with-lease", "-u", "origin", branch)
-        url = create_pr(owner, repo, branch, item, quote, stage, code)
+        url = create_pr(owner, repo, branch, item, ctx)
         num = int(url.rstrip("/").rsplit("/", 1)[-1])
         run(["lc", "attach", item, "pr", url])
 
     completed, reacted, issues = close_rework_loop(owner, repo, num, item, step)
+    for key in ctx.to_render:
+        attempt(
+            issues,
+            f"recording review-status-rendered {key}",
+            run,
+            ["lc", "attach", item, "review-status-rendered", "--label", key, "rendered"],
+        )
     notes.append(f"PR {url}")
     if completed:
         notes.append(f"posted {completed} completion repl{'y' if completed == 1 else 'ies'}")
