@@ -902,6 +902,192 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class StatusBlockTest(ScriptCase):
+    def status(self, key, value="x: pending driver measurement"):
+        return {"name": "review-status", "label": key, "value": value}
+
+    def rendered(self, key):
+        return {"name": "review-status-rendered", "label": key, "value": "rendered"}
+
+    def set_records(self, records):
+        self.lc_show["inputs"]["item"] = records
+        self.write_lc_show()
+
+    def open_pr(self, records):
+        self.feature_branch()
+        self.set_records(records)
+        result = self.run_script("open-pr.py")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return self.read_gh_state()["pulls"][0]
+
+    def edit_body(self, body):
+        state = self.read_gh_state()
+        state["pulls"][0]["body"] = body
+        self.gh_state = state
+        self.write_gh_state()
+        self.lc_show["runs"][0]["pr"] = state["pulls"][0]["html_url"]
+        self.write_lc_show()
+        (self.stub / "gh-calls.jsonl").unlink(missing_ok=True)
+        (self.stub / "lc-calls.jsonl").unlink(missing_ok=True)
+
+    def rerun(self):
+        result = self.run_script("open-pr.py")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result
+
+    def body(self):
+        return self.read_gh_state()["pulls"][0]["body"]
+
+    def body_patches(self):
+        return [c for c in self.gh_calls() if c["method"] == "PATCH" and "body" in c["fields"]]
+
+    def rendered_attaches(self):
+        return [c for c in self.lc_calls() if c[2] == "review-status-rendered"]
+
+    def test_first_push_writes_a_status_block_after_the_body_block(self):
+        pull = self.open_pr([self.status("ac-1"), self.status("ac-2")])
+
+        body = pull["body"]
+        self.assertLess(body.index("<!-- /lc:body -->"), body.index("<!-- lc:status -->"))
+        self.assertTrue(body.endswith("<!-- /lc:status -->"))
+        self.assertLess(
+            body.index("- [ ] <!-- lc:key=ac-1 -->"), body.index("- [ ] <!-- lc:key=ac-2 -->")
+        )
+        self.assertEqual(
+            self.lc_calls(),
+            [
+                ["attach", self.item, "pr", pull["html_url"]],
+                ["attach", self.item, "review-status-rendered", "--label", "ac-1", "rendered"],
+                ["attach", self.item, "review-status-rendered", "--label", "ac-2", "rendered"],
+            ],
+        )
+
+    def test_no_records_writes_no_status_block(self):
+        pull = self.open_pr([])
+
+        self.assertNotIn("lc:status", pull["body"])
+        self.assertEqual(self.lc_calls(), [["attach", self.item, "pr", pull["html_url"]]])
+
+    def test_resync_keeps_a_ticked_line_and_never_reverts_it(self):
+        pull = self.open_pr([self.status("ac-1")])
+        self.edit_body(pull["body"].replace("- [ ] <!-- lc:key=ac-1", "- [x] <!-- lc:key=ac-1"))
+        self.set_records([self.status("ac-1"), self.rendered("ac-1")])
+        (self.work / "feature.txt").write_text("two\n")
+        sh("git", "add", "feature.txt", cwd=self.work)
+        sh("git", "commit", "--amend", "-m", "feat(x): add the thing\n\nnew body", cwd=self.work)
+
+        self.rerun()
+
+        self.assertIn("- [x] <!-- lc:key=ac-1 -->", self.body())
+        self.assertIn("new body", self.body())
+        for patch in self.body_patches():
+            self.assertNotIn("- [ ] <!-- lc:key=ac-1 -->", patch["fields"]["body"])
+
+    def test_resync_does_not_restore_a_line_the_operator_deleted(self):
+        pull = self.open_pr([self.status("ac-1")])
+        lines = [ln for ln in pull["body"].split("\n") if "lc:key=ac-1" not in ln]
+        self.edit_body("\n".join(lines))
+        self.set_records([self.status("ac-1"), self.rendered("ac-1")])
+        seeded = self.lc_show["inputs"]["item"]
+        self.assertTrue(any(r["name"] == "review-status-rendered" for r in seeded))
+
+        self.rerun()
+
+        self.assertNotIn("lc:key=ac-1", self.body())
+        self.assertEqual(self.rendered_attaches(), [])
+
+    def test_resync_appends_only_the_new_key_mixed_case(self):
+        pull = self.open_pr([self.status("ac-1"), self.status("ac-2")])
+        lines = [ln for ln in pull["body"].split("\n") if "lc:key=ac-2" not in ln]
+        self.edit_body("\n".join(lines))
+        self.set_records(
+            [
+                self.status("ac-1"),
+                self.status("ac-2"),
+                self.status("ac-3", "third: pending driver measurement"),
+                self.rendered("ac-1"),
+                self.rendered("ac-2"),
+            ]
+        )
+
+        self.rerun()
+
+        body = self.body()
+        self.assertIn("- [ ] <!-- lc:key=ac-1 --> x: pending driver measurement", body)
+        self.assertNotIn("lc:key=ac-2", body)
+        self.assertLess(body.index("lc:key=ac-1"), body.index("lc:key=ac-3"))
+        self.assertEqual(
+            self.rendered_attaches(),
+            [["attach", self.item, "review-status-rendered", "--label", "ac-3", "rendered"]],
+        )
+
+    def test_resync_adds_the_status_block_when_only_the_body_block_exists(self):
+        pull = self.open_pr([])
+        self.edit_body(pull["body"])
+        self.set_records([self.status("ac-1")])
+
+        self.rerun()
+
+        body = self.body()
+        self.assertLess(body.index("<!-- /lc:body -->"), body.index("<!-- lc:status -->"))
+        self.assertIn("lc:key=ac-1", body)
+
+    def test_text_outside_every_managed_pair_is_left_alone(self):
+        pull = self.open_pr([self.status("ac-1")])
+        body = pull["body"]
+        head, _, tail = body.partition("<!-- /lc:body -->")
+        status_open = tail.index("<!-- lc:status -->")
+        tail = tail[:status_open] + "between\n" + tail[status_open:]
+        edited = "above\n" + head + "<!-- /lc:body -->" + tail + "\nbelow"
+        self.edit_body(edited)
+        self.set_records([self.status("ac-1"), self.status("ac-2"), self.rendered("ac-1")])
+
+        self.rerun()
+
+        after = self.body()
+        self.assertTrue(after.startswith("above\n"))
+        self.assertTrue(after.endswith("\nbelow"))
+        self.assertIn("<!-- /lc:body -->\nbetween\n<!-- lc:status -->", after)
+        self.assertIn("lc:key=ac-2", after)
+
+    def test_unclosed_status_marker_leaves_the_block_alone_and_notes_it(self):
+        pull = self.open_pr([])
+        broken = pull["body"] + "\n<!-- lc:status -->\n**Waiting on the driver**\n"
+        self.edit_body(broken)
+        self.set_records([self.status("ac-1")])
+
+        result = self.rerun()
+
+        self.assertTrue(self.body().endswith("<!-- lc:status -->\n**Waiting on the driver**\n"))
+        self.assertNotIn("lc:key=ac-1", self.body())
+        self.assertIn("status", json.loads(result.stdout)["note"])
+
+    def test_a_body_without_markers_gets_no_status_block(self):
+        self.open_pr([])
+        self.edit_body("written by a human")
+        self.set_records([self.status("ac-1")])
+
+        self.rerun()
+
+        self.assertEqual(self.body(), "written by a human")
+        self.assertEqual(self.body_patches(), [])
+
+    def test_rerun_with_unchanged_inputs_does_nothing(self):
+        pull = self.open_pr([self.status("ac-1")])
+        self.edit_body(pull["body"])
+        self.set_records([self.status("ac-1"), self.rendered("ac-1")])
+
+        self.rerun()
+
+        self.assertEqual(self.body_patches(), [])
+        self.assertEqual(self.rendered_attaches(), [])
+
+    def test_value_is_collapsed_to_one_line(self):
+        pull = self.open_pr([self.status("ac-1", "first line\nsecond line")])
+
+        self.assertIn("lc:key=ac-1 --> first line second line\n", pull["body"])
+
+
 class OpenPrTimeoutTest(HangCase):
     def test_a_hung_git_fails_the_step_naming_the_command(self):
         self.feature_branch()
