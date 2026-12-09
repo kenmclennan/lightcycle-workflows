@@ -1,0 +1,8 @@
+{
+  // Include snippets: every file here is pulled into a step prompt, so it
+  // opens mid-document without a heading and MD041 does not apply.
+  "config": {
+    "extends": "../.markdownlint-cli2.jsonc",
+    "MD041": false
+  }
+}
