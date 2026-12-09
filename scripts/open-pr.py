@@ -10,6 +10,8 @@ import gitproc
 
 BODY_OPEN = "<!-- lc:body -->"
 BODY_CLOSE = "<!-- /lc:body -->"
+INTRO_OPEN = "<!-- lc:intro -->"
+INTRO_CLOSE = "<!-- /lc:intro -->"
 STATUS_OPEN = "<!-- lc:status -->"
 STATUS_CLOSE = "<!-- /lc:status -->"
 STATUS_HEADING = "**Waiting on the driver**"
@@ -164,7 +166,8 @@ def managed_block(quote, stage, code):
 
 
 class Context:
-    def __init__(self, quote, stage, code, status=None, rendered=None):
+    def __init__(self, quote, stage, code, status=None, rendered=None, intro=None):
+        self.intro = intro or []
         self.quote = quote
         self.stage = stage
         self.code = code
@@ -203,10 +206,79 @@ def render_status_block(inner, ctx):
     return "\n" + "\n".join(lines + added) + "\n"
 
 
+def render_intro_block(inner, ctx):
+    if not ctx.intro:
+        return None
+    return "\n" + "\n\n".join(ctx.intro) + "\n"
+
+
+def always(ctx):
+    return True
+
+
+def on_code_phase(ctx):
+    return ctx.code
+
+
 BLOCKS = (
-    ("body", BODY_OPEN, BODY_CLOSE, render_body_block),
-    ("status", STATUS_OPEN, STATUS_CLOSE, render_status_block),
+    ("intro", INTRO_OPEN, INTRO_CLOSE, render_intro_block, BODY_OPEN, on_code_phase),
+    ("body", BODY_OPEN, BODY_CLOSE, render_body_block, None, always),
+    ("status", STATUS_OPEN, STATUS_CLOSE, render_status_block, None, always),
 )
+
+
+def escape_title(title):
+    return title.replace("[", "\\[").replace("]", "\\]")
+
+
+def parse_jira(value):
+    parts = one_line(value or "").split(" ", 1)
+    url = parts[0]
+    title = parts[1].strip() if len(parts) > 1 else ""
+    if not (url.startswith("http://") or url.startswith("https://")) or not title:
+        return None
+    return url, title
+
+
+def last_entries(step, name):
+    latest = {}
+    for entry in (step.get("inputs") or {}).get("item") or []:
+        if entry.get("name") == name:
+            latest[entry.get("label") or ""] = entry.get("value") or ""
+    return latest
+
+
+def build_intro(step, owner, repo, notes):
+    paragraphs = []
+    outcome = one_line(last_entries(step, "pr-outcome").get("", ""))
+    if outcome:
+        paragraphs.append(outcome)
+    lines = []
+    for label, field in (("", "Ticket"), ("parent", "Parent")):
+        entries = last_entries(step, "jira")
+        if label not in entries:
+            continue
+        parsed = parse_jira(entries[label])
+        if parsed is None:
+            notes.append(f"jira artifact{' (' + label + ')' if label else ''} ignored: expected '<url> <title>'")
+            continue
+        lines.append((field, parsed))
+    if lines:
+        try:
+            setting = (gh_json(f"repos/{owner}/{repo}") or [{}])[0].get("squash_merge_commit_message")
+        except (Fail, ValueError, LookupError, AttributeError):
+            setting = None
+        if setting is None:
+            notes.append("ticket link left out: the repo's squash commit message setting could not be read")
+        elif setting == "PR_BODY":
+            notes.append(
+                "ticket link left out: this repo builds its squash commit message from the PR description"
+            )
+        else:
+            paragraphs.append(
+                "\n".join(f"{field}: [{escape_title(title)}]({url})" for field, (url, title) in lines)
+            )
+    return paragraphs
 
 
 def block_span(body, open_marker, close_marker):
@@ -222,7 +294,9 @@ def block_span(body, open_marker, close_marker):
 def apply_blocks(body, ctx, create_missing=True):
     skipped = []
     anchor = None
-    for name, open_marker, close_marker, render in BLOCKS:
+    for name, open_marker, close_marker, render, before, enabled in BLOCKS:
+        if not enabled(ctx):
+            continue
         span, broken = block_span(body, open_marker, close_marker)
         if broken:
             skipped.append(name)
@@ -232,8 +306,19 @@ def apply_blocks(body, ctx, create_missing=True):
             start, end = span
             inner = body[start + len(open_marker):end]
             new_inner = render(inner, ctx)
+            if new_inner is None:
+                stop = end + len(close_marker)
+                if body[stop:stop + 1] == "\n":
+                    stop += 1
+                body = body[:start] + body[stop:]
+                continue
             body = body[:start] + open_marker + new_inner + body[end:]
             anchor = start + len(open_marker) + len(new_inner) + len(close_marker)
+        elif before is not None:
+            new_inner = render(None, ctx)
+            point = body.find(before)
+            if new_inner is not None and point != -1:
+                body = body[:point] + f"{open_marker}{new_inner}{close_marker}\n" + body[point:]
         elif create_missing and anchor is not None:
             new_inner = render(None, ctx)
             if new_inner is not None:
@@ -257,6 +342,9 @@ def resync_body(body, item, ctx):
         return None, []
     if f"<!-- lc:item={item} -->" not in body:
         start = span[0]
+        intro, _ = block_span(body, INTRO_OPEN, INTRO_CLOSE)
+        if intro and intro[0] < start:
+            start = intro[0]
         body = body[:start] + f"<!-- lc:item={item} -->\n" + body[start:]
     return apply_blocks(body, ctx)
 
@@ -559,13 +647,14 @@ def main():
         latest_records(step, "review-status-rendered"),
     )
 
+    notes = []
     abort_stale_rebase()
     branch = git("branch", "--show-current")
     if not branch:
         raise Fail("the worktree is not on a branch")
     owner, repo = owner_repo()
     git("fetch", "origin")
-    notes = [sync_to_remote(branch)]
+    notes.append(sync_to_remote(branch))
     folded = fold_digest(item)
     if folded:
         print(folded, file=sys.stderr)
@@ -577,6 +666,9 @@ def main():
         )
 
     refuse_base_subject_repeat(base_ref())
+
+    if code:
+        ctx.intro = build_intro(step, owner, repo, notes)
 
     existing = find_pr(owner, repo, branch)
     if existing:

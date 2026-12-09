@@ -73,6 +73,10 @@ elif method == "GET" and re.search(r"/pulls/\\d+/comments$", bare):
     out(state.get("review_comments", []))
 elif method == "GET" and re.search(r"/pulls/\\d+/reviews$", bare):
     out(state.get("reviews", []))
+elif method == "GET" and re.fullmatch(r"repos/[^/]+/[^/]+", bare):
+    if state.get("repo_error"):
+        sys.stderr.write("gh: HTTP 500\\n"); sys.exit(1)
+    out(state.get("repo", {}))
 elif method == "POST" and bare == "graphql":
     query = fields.get("query", "")
     if "addReaction" in query and state.get("reaction_error"):

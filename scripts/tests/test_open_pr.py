@@ -1111,3 +1111,237 @@ class OpenPrTimeoutTest(HangCase):
         self.assertIn("timed out", result.stderr)
         writes = [c for c in self.calls("gh") if "-f" in c or "-F" in c or "-X" in c]
         self.assertLessEqual(len(writes), 1)
+
+
+class IntroBlockTest(ScriptCase):
+    OUTCOME = "Reviewers gain a summary and can then skip the ticket."
+    TICKET = "https://jira.example/browse/AB-1 AB-1: the ticket"
+    PARENT = "https://jira.example/browse/AB-0 AB-0: the parent"
+
+    def record(self, name, value, label=None):
+        return {"name": name, "label": label, "value": value}
+
+    def set_records(self, records):
+        self.lc_show["inputs"]["item"] = records
+        self.write_lc_show()
+
+    def open_pr(self, records):
+        self.feature_branch()
+        self.gh_state["repo"] = {"squash_merge_commit_message": "COMMIT_MESSAGES"}
+        self.write_gh_state()
+        self.set_records(records)
+        result = self.run_script("open-pr.py")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result
+
+    def full(self):
+        return [
+            self.record("pr-outcome", self.OUTCOME),
+            self.record("jira", self.TICKET),
+            self.record("jira", self.PARENT, "parent"),
+        ]
+
+    def body(self):
+        return self.read_gh_state()["pulls"][0]["body"]
+
+    def edit_body(self, body):
+        state = self.read_gh_state()
+        state["pulls"][0]["body"] = body
+        self.gh_state = state
+        self.write_gh_state()
+        self.lc_show["runs"][0]["pr"] = state["pulls"][0]["html_url"]
+        self.write_lc_show()
+        (self.stub / "gh-calls.jsonl").unlink(missing_ok=True)
+        (self.stub / "lc-calls.jsonl").unlink(missing_ok=True)
+
+    def rerun(self):
+        result = self.run_script("open-pr.py")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result
+
+    def body_patches(self):
+        return [c for c in self.gh_calls() if c["method"] == "PATCH" and "body" in c["fields"]]
+
+    def test_first_push_writes_the_intro_between_the_item_marker_and_the_body_block(self):
+        self.open_pr(self.full())
+
+        body = self.body()
+        lines = body.split("\n")
+        self.assertEqual(lines[0], f"<!-- lc:item={self.item} -->")
+        self.assertEqual(lines[1], "<!-- lc:intro -->")
+        close = lines.index("<!-- /lc:intro -->")
+        self.assertEqual(lines[close + 1], "<!-- lc:body -->")
+        self.assertEqual(
+            lines[2:close],
+            [
+                self.OUTCOME,
+                "",
+                "Ticket: [AB-1: the ticket](https://jira.example/browse/AB-1)",
+                "Parent: [AB-0: the parent](https://jira.example/browse/AB-0)",
+            ],
+        )
+        self.assertEqual(len(self.lc_calls()), 1)
+        self.assertEqual(self.lc_calls()[0][2], "pr")
+
+    def test_no_outcome_or_ticket_writes_no_intro_block(self):
+        self.open_pr([])
+
+        self.assertNotIn("lc:intro", self.body())
+
+    def test_outcome_alone_and_ticket_alone_each_render(self):
+        self.open_pr([self.record("pr-outcome", self.OUTCOME)])
+        self.assertIn(f"<!-- lc:intro -->\n{self.OUTCOME}\n<!-- /lc:intro -->", self.body())
+
+    def test_ticket_alone_renders_only_the_ticket_line(self):
+        self.open_pr([self.record("jira", self.TICKET)])
+        body = self.body()
+        self.assertIn("Ticket: [AB-1: the ticket]", body)
+        self.assertNotIn("Parent:", body)
+
+    def test_parent_alone_renders_only_the_parent_line(self):
+        self.open_pr([self.record("jira", self.PARENT, "parent")])
+        body = self.body()
+        self.assertIn("Parent: [AB-0: the parent]", body)
+        self.assertNotIn("Ticket:", body)
+
+    def test_a_malformed_jira_value_is_ignored_and_named_in_the_note(self):
+        for value in ("ABC-123", "ftp://x title", "https://x/y"):
+            with self.subTest(value=value):
+                self.setUp()
+                result = self.open_pr([self.record("jira", value)])
+                body = self.body()
+                self.assertNotIn("Ticket:", body)
+                self.assertNotIn("lc:intro", body)
+                self.assertIn("jira", json.loads(result.stdout)["note"])
+
+    def test_resync_rewrites_the_intro_from_current_records(self):
+        self.open_pr(self.full())
+        body = self.body()
+        edited = body.replace(self.OUTCOME, "operator edit")
+        edited = "above\n" + edited.replace("<!-- /lc:intro -->\n", "<!-- /lc:intro -->\nbetween\n") + "\nbelow"
+        self.edit_body(edited)
+        self.set_records(
+            [self.record("pr-outcome", "New outcome."), self.record("jira", self.TICKET)]
+        )
+
+        self.rerun()
+
+        after = self.body()
+        self.assertIn("<!-- lc:intro -->\nNew outcome.\n\nTicket:", after)
+        self.assertNotIn("operator edit", after)
+        self.assertNotIn("Parent:", after)
+        self.assertTrue(after.startswith("above\n"))
+        self.assertTrue(after.endswith("\nbelow"))
+        self.assertIn("<!-- /lc:intro -->\nbetween\n<!-- lc:body -->", after)
+
+    def test_intro_is_added_to_a_body_that_has_only_the_body_block(self):
+        self.open_pr([])
+        self.edit_body(self.body())
+        self.set_records([self.record("pr-outcome", self.OUTCOME)])
+
+        self.rerun()
+
+        self.assertIn(
+            f"<!-- lc:intro -->\n{self.OUTCOME}\n<!-- /lc:intro -->\n<!-- lc:body -->", self.body()
+        )
+
+    def test_intro_is_removed_when_nothing_remains_to_render(self):
+        self.open_pr(self.full())
+        self.assertIn("<!-- lc:intro -->", self.body())
+        self.edit_body(self.body())
+        self.set_records([])
+
+        self.rerun()
+
+        self.assertNotIn("lc:intro", self.body())
+        self.assertIn("<!-- lc:body -->", self.body())
+
+    def test_ticket_is_left_out_when_the_squash_message_is_the_pr_body(self):
+        self.feature_branch()
+        self.gh_state["repo"] = {"squash_merge_commit_message": "PR_BODY"}
+        self.write_gh_state()
+        self.set_records(self.full())
+
+        result = self.run_script("open-pr.py")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        body = self.body()
+        self.assertIn(self.OUTCOME, body)
+        self.assertNotIn("Ticket:", body)
+        self.assertNotIn("Parent:", body)
+        self.assertNotIn("jira.example", body)
+        self.assertIn("left out", json.loads(result.stdout)["note"])
+
+    def test_ticket_is_left_out_when_the_setting_cannot_be_read(self):
+        self.feature_branch()
+        self.gh_state["repo_error"] = True
+        self.write_gh_state()
+        self.set_records(self.full())
+
+        result = self.run_script("open-pr.py")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        body = self.body()
+        self.assertIn(self.OUTCOME, body)
+        self.assertNotIn("jira.example", body)
+        self.assertIn("could not be read", json.loads(result.stdout)["note"])
+
+    def test_ticket_is_written_for_other_squash_settings(self):
+        for setting in ("COMMIT_MESSAGES", "BLANK"):
+            with self.subTest(setting=setting):
+                self.setUp()
+                self.feature_branch()
+                self.gh_state["repo"] = {"squash_merge_commit_message": setting}
+                self.write_gh_state()
+                self.set_records(self.full())
+                result = self.run_script("open-pr.py")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("Ticket: [AB-1: the ticket]", self.body())
+
+    def test_no_repo_read_without_a_jira_artifact(self):
+        self.open_pr([self.record("pr-outcome", self.OUTCOME)])
+
+        reads = [c for c in self.gh_calls() if c["method"] == "GET" and c["path"] == "repos/o/r"]
+        self.assertEqual(reads, [])
+
+    def test_a_spec_phase_pr_gets_no_intro_block(self):
+        self.lc_show["phase"] = "spec"
+        self.lc_show["runs"][0]["phase"] = "spec"
+        self.open_pr(self.full())
+        self.assertNotIn("lc:intro", self.body())
+
+        self.edit_body(self.body())
+        self.rerun()
+
+        self.assertNotIn("lc:intro", self.body())
+
+    def test_unclosed_intro_marker_is_skipped_and_noted(self):
+        self.open_pr([])
+        broken = self.body().replace("<!-- lc:body -->", "<!-- lc:intro -->\nhalf\n<!-- lc:body -->", 1)
+        self.edit_body(broken)
+        self.set_records([self.record("pr-outcome", self.OUTCOME)])
+
+        result = self.rerun()
+
+        self.assertEqual(self.body().count("<!-- lc:intro -->"), 1)
+        self.assertIn("<!-- lc:intro -->\nhalf\n", self.body())
+        self.assertNotIn(self.OUTCOME, self.body())
+        self.assertIn("intro", json.loads(result.stdout)["note"])
+
+    def test_a_body_without_markers_gets_no_intro_block(self):
+        self.open_pr([])
+        self.edit_body("written by a human")
+        self.set_records(self.full())
+
+        self.rerun()
+
+        self.assertEqual(self.body(), "written by a human")
+        self.assertEqual(self.body_patches(), [])
+
+    def test_rerun_with_unchanged_inputs_does_nothing(self):
+        self.open_pr(self.full())
+        self.edit_body(self.body())
+
+        self.rerun()
+
+        self.assertEqual(self.body_patches(), [])
