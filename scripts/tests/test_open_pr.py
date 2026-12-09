@@ -1087,6 +1087,53 @@ class StatusBlockTest(ScriptCase):
 
         self.assertIn("lc:key=ac-1 --> first line second line\n", pull["body"])
 
+    MENTION = (
+        "Markers `<!-- lc:body -->`, `<!-- /lc:body -->`, `<!-- lc:status -->` and "
+        "`<!-- /lc:status -->` are written inline here."
+    )
+    MARKERS = (
+        "<!-- lc:body -->", "<!-- /lc:body -->", "<!-- lc:status -->", "<!-- /lc:status -->",
+    )
+
+    def own_line_count(self, body, marker):
+        return sum(1 for ln in body.split("\n") if ln.strip() == marker)
+
+    def test_first_push_with_inline_marker_mentions_keeps_each_marker_once_on_its_own_line(self):
+        self.feature_branch()
+        sh("git", "commit", "--amend", "-m", f"feat(x): add the thing\n\n{self.MENTION}", cwd=self.work)
+        self.set_records([self.status("ac-1")])
+
+        self.assertEqual(self.run_script("open-pr.py").returncode, 0)
+
+        body = self.body()
+        for marker in self.MARKERS:
+            self.assertEqual(self.own_line_count(body, marker), 1, marker)
+        self.assertIn(self.MENTION, body)
+
+    def test_resync_treats_inline_marker_mentions_as_text(self):
+        self.feature_branch()
+        sh("git", "commit", "--amend", "-m", f"feat(x): add the thing\n\n{self.MENTION}\n\nlast paragraph", cwd=self.work)
+        self.set_records([self.status("ac-1")])
+        self.assertEqual(self.run_script("open-pr.py").returncode, 0)
+        pull = self.read_gh_state()["pulls"][0]
+        self.edit_body(pull["body"])
+        self.set_records([self.status("ac-1"), self.status("ac-2")])
+
+        self.rerun()
+
+        body = self.body()
+        self.assertEqual(body.count(self.MENTION), 1)
+        self.assertEqual(body.count("last paragraph"), 1)
+        for marker in self.MARKERS:
+            self.assertEqual(self.own_line_count(body, marker), 1, marker)
+        open_at = body.index("\n<!-- lc:body -->\n")
+        close_at = body.index("\n<!-- /lc:body -->\n")
+        self.assertLess(open_at, body.index(self.MENTION))
+        self.assertLess(body.index("last paragraph"), close_at)
+        self.assertLess(close_at, body.index("\n<!-- lc:status -->\n"))
+        self.assertIn("lc:key=ac-2", body)
+
+
 
 class OpenPrTimeoutTest(HangCase):
     def test_a_hung_git_fails_the_step_naming_the_command(self):

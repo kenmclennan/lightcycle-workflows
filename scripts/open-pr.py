@@ -281,11 +281,17 @@ def build_intro(step, owner, repo, notes):
     return paragraphs
 
 
+def find_marker(body, marker, start=0):
+    pattern = re.compile(r"^[ \t\r]*(" + re.escape(marker) + r")[ \t\r]*$", re.MULTILINE)
+    match = pattern.search(body, start)
+    return match.start(1) if match else -1
+
+
 def block_span(body, open_marker, close_marker):
-    start = body.find(open_marker)
+    start = find_marker(body, open_marker)
     if start == -1:
-        return None, body.find(close_marker) != -1
-    end = body.find(close_marker, start + len(open_marker))
+        return None, find_marker(body, close_marker) != -1
+    end = find_marker(body, close_marker, start + len(open_marker))
     if end == -1:
         return None, True
     return (start, end), False
@@ -316,7 +322,7 @@ def apply_blocks(body, ctx, create_missing=True):
             anchor = start + len(open_marker) + len(new_inner) + len(close_marker)
         elif before is not None:
             new_inner = render(None, ctx)
-            point = body.find(before)
+            point = find_marker(body, before)
             if new_inner is not None and point != -1:
                 body = body[:point] + f"{open_marker}{new_inner}{close_marker}\n" + body[point:]
         elif create_missing and anchor is not None:
@@ -340,7 +346,7 @@ def resync_body(body, item, ctx):
         return None, ["body"]
     if span is None:
         return None, []
-    if f"<!-- lc:item={item} -->" not in body:
+    if find_marker(body, f"<!-- lc:item={item} -->") == -1:
         start = span[0]
         intro, _ = block_span(body, INTRO_OPEN, INTRO_CLOSE)
         if intro and intro[0] < start:
