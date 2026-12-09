@@ -15,7 +15,7 @@ static-checks: implement-features scope-and-code write-code
 ci-failed-rework: write-code implement-features feature-writer amend-writer build-workflow scope-and-code audit-engine-pin
 set-work-aside: build-workflow implement-features scope-and-code write-code build-step
 driver-check-write: spec-writer design-workflow
-driver-check-record: write-code build-workflow
+driver-check-record: write-code build-workflow scope-and-code
 driver-check-review: review-code review-workflow
 build-ledger: load-plan build-step review-step finish-audit
 specify-read: load-plan build-step review-step finish-audit
