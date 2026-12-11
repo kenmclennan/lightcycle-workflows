@@ -19,3 +19,7 @@ driver-check-record: write-code build-workflow scope-and-code implement-features
 driver-check-review: review-code review-workflow
 build-ledger: load-plan build-step review-step finish-audit
 specify-read: load-plan build-step review-step finish-audit
+name-the-cause: scope-and-code write-code
+rename-check: amend-writer build-workflow feature-writer implement-features scope-and-code write-code
+specs-workspace: design-workflow spec-writer
+amendment-source-review: review-code review-workflow
