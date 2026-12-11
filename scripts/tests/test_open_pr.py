@@ -3,10 +3,26 @@ import os
 import subprocess
 import unittest
 
-from tests.harness import HangCase, ScriptCase, sh
+from tests.harness import (
+    DESCRIPTION_BODY,
+    DESCRIPTION_TITLE,
+    HangCase,
+    ScriptCase,
+    description_record,
+    sh,
+)
 
 
 class OpenPrTest(ScriptCase):
+    def set_item(self, *records):
+        self.lc_show["inputs"]["item"] = list(records)
+        self.write_lc_show()
+
+    def set_phase(self, phase):
+        self.lc_show["phase"] = phase
+        self.lc_show["runs"][0]["phase"] = phase
+        self.write_lc_show()
+
     def test_first_push_creates_the_pr_and_attaches_it(self):
         self.feature_branch()
         result = self.run_script("open-pr.py")
@@ -17,17 +33,81 @@ class OpenPrTest(ScriptCase):
         creates = [c for c in self.gh_calls() if c["method"] == "POST" and c["path"].endswith("/pulls")]
         self.assertEqual(len(creates), 1)
         fields = creates[0]["fields"]
-        self.assertEqual(fields["title"], "feat(x): add the thing")
+        self.assertEqual(fields["title"], DESCRIPTION_TITLE)
         self.assertEqual(fields["base"], "main")
         self.assertEqual(fields["head"], "feat/x")
         self.assertTrue(fields["body"].startswith(f"<!-- lc:item={self.item} -->\n<!-- lc:body -->"))
-        self.assertIn("body line", fields["body"])
+        self.assertIn(f"<!-- lc:body -->\n{DESCRIPTION_BODY}\n<!-- /lc:body -->", fields["body"])
+        self.assertNotIn("lc:intro", fields["body"])
+        self.assertNotIn("body line", fields["body"])
+        self.assertNotIn("add the thing", fields["body"])
         self.assertNotIn("Closing note", fields["body"])
         self.assertNotIn("built the thing", fields["body"])
         self.assertTrue(fields["body"].endswith("<!-- /lc:body -->"))
         self.assertEqual(self.lc_calls(), [["attach", self.item, "pr", "https://github.com/o/r/pull/1"]])
         remote = sh("git", "ls-remote", "--heads", "origin", "feat/x", cwd=self.work).stdout
         self.assertIn("refs/heads/feat/x", remote)
+
+    def test_change_phase_pr_takes_the_description(self):
+        self.set_phase("change")
+        self.feature_branch()
+
+        result = self.run_script("open-pr.py")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        pull = self.read_gh_state()["pulls"][0]
+        self.assertEqual(pull["title"], DESCRIPTION_TITLE)
+        self.assertIn(f"<!-- lc:body -->\n{DESCRIPTION_BODY}\n<!-- /lc:body -->", pull["body"])
+        self.assertNotIn("body line", pull["body"])
+
+    def test_code_phase_without_a_usable_description_fails_before_pushing(self):
+        cases = {
+            "no record": [],
+            "whitespace only": [{"name": "pr-description", "label": None, "value": " \n\n "}],
+            "title without a body": [{"name": "pr-description", "label": None, "value": "a title\n\n"}],
+        }
+        self.feature_branch()
+        for case, records in cases.items():
+            with self.subTest(case=case):
+                self.set_item(*records)
+
+                result = self.run_script("open-pr.py")
+
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("pr-description", result.stderr)
+                remote = sh("git", "ls-remote", "--heads", "origin", "feat/x", cwd=self.work).stdout
+                self.assertNotIn("refs/heads/feat/x", remote)
+                self.assertFalse([c for c in self.gh_calls() if c["method"] == "POST"])
+        with self.subTest(case="existing pr"):
+            self.gh_state["pulls"].append({
+                "number": 1,
+                "html_url": "https://github.com/o/r/pull/1",
+                "title": "old",
+                "body": "<!-- lc:body -->\nold\n<!-- /lc:body -->",
+            })
+            self.write_gh_state()
+            self.set_item()
+
+            result = self.run_script("open-pr.py")
+
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse([c for c in self.gh_calls() if c["method"] == "PATCH"])
+
+    def test_a_description_holding_a_marker_line_is_refused(self):
+        self.feature_branch()
+        for marker in (
+            "<!-- lc:intro -->", "<!-- /lc:intro -->", "<!-- lc:body -->",
+            "<!-- /lc:body -->", "<!-- lc:status -->", "<!-- /lc:status -->",
+        ):
+            with self.subTest(marker=marker):
+                self.set_item(description_record(body=f"## Why\n\n{marker}\n\nmore"))
+
+                result = self.run_script("open-pr.py")
+
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(f"holds the marker line {marker}", result.stderr)
+                self.assertFalse([c for c in self.gh_calls() if c["method"] == "POST"])
 
     def test_rework_resync_replaces_only_the_marked_block(self):
         self.feature_branch()
@@ -39,7 +119,7 @@ class OpenPrTest(ScriptCase):
         self.write_gh_state()
         self.lc_show["inputs"]["previous"]["report"] = "second round note"
         self.lc_show["runs"][0]["pr"] = pull["html_url"]
-        self.write_lc_show()
+        self.set_item(description_record("feat(x): redesigned thing", "## Why\n\nredesigned"))
         (self.work / "feature.txt").write_text("two\n")
         sh("git", "add", "feature.txt", cwd=self.work)
         sh("git", "commit", "--amend", "-m", "feat(x): redesigned thing\n\nnew body", cwd=self.work)
@@ -50,9 +130,10 @@ class OpenPrTest(ScriptCase):
         after = self.read_gh_state()["pulls"][0]
         self.assertTrue(after["body"].startswith("human above\n"))
         self.assertTrue(after["body"].endswith("\nhuman below"))
-        self.assertIn("new body", after["body"])
+        self.assertIn("<!-- lc:body -->\n## Why\n\nredesigned\n<!-- /lc:body -->", after["body"])
         self.assertNotIn("second round note", after["body"])
-        self.assertNotIn("body line", after["body"])
+        self.assertNotIn(DESCRIPTION_BODY, after["body"])
+        self.assertNotIn("new body", after["body"])
         self.assertNotIn("built the thing", after["body"])
         self.assertEqual(after["title"], "feat(x): redesigned thing")
         creates = [c for c in self.gh_calls() if c["method"] == "POST" and c["path"].endswith("/pulls")]
@@ -67,41 +148,12 @@ class OpenPrTest(ScriptCase):
         result = self.run_script("open-pr.py")
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        body = self.read_gh_state()["pulls"][0]["body"]
-        self.assertIn("## Closing note from write-code\n\nbuilt the thing", body)
-
-    def message_branch(self, message):
-        sh("git", "checkout", "-b", "feat/x", cwd=self.work)
-        self.commit("feature.txt", "one\n", message)
-
-    def test_follow_ups_noticed_replaces_the_out_of_scope_label_in_the_body_only(self):
-        self.message_branch("feat(x): add the thing\n\nbody line\n\nAlso found, out of scope: a stale label in util.")
-
-        result = self.run_script("open-pr.py")
-
-        self.assertEqual(result.returncode, 0, result.stderr)
-        body = self.read_gh_state()["pulls"][0]["body"]
-        self.assertIn("Follow-ups noticed: a stale label in util.", body)
-        self.assertNotIn("Also found", body)
-        pushed = sh("git", "log", "-1", "--format=%B", "origin/feat/x", cwd=self.work).stdout
-        self.assertIn("Also found, out of scope: a stale label in util.", pushed)
-
-    def test_tested_blocks_are_dropped_and_check_by_hand_is_kept(self):
-        self.message_branch(
-            "fix(deps): bump x to 3.0.7\n\nBumped x.\n\nTested:\n- unit suite\n  - nested\n\n"
-            "Not tested here:\n- the packaged app\n\nCheck by hand: open the packaged app."
-        )
-
-        result = self.run_script("open-pr.py")
-
-        self.assertEqual(result.returncode, 0, result.stderr)
-        body = self.read_gh_state()["pulls"][0]["body"]
-        self.assertIn("Bumped x.", body)
-        self.assertIn("Check by hand: open the packaged app.", body)
-        self.assertNotIn("Tested:", body)
-        self.assertNotIn("Not tested here", body)
-        self.assertNotIn("unit suite", body)
-        self.assertNotIn("packaged app\n- ", body)
+        pull = self.read_gh_state()["pulls"][0]
+        self.assertEqual(pull["title"], "feat(x): add the thing")
+        self.assertIn("body line", pull["body"])
+        self.assertIn("## Closing note from write-code\n\nbuilt the thing", pull["body"])
+        self.assertNotIn(DESCRIPTION_TITLE, pull["body"])
+        self.assertNotIn(DESCRIPTION_BODY, pull["body"])
 
     def test_resync_leaves_a_body_without_markers_alone(self):
         self.feature_branch()
@@ -517,7 +569,7 @@ class CompletionRepliesTest(ScriptCase):
         state.update(lists)
         self.gh_state = state
         self.write_gh_state()
-        self.lc_show["inputs"]["item"] = records
+        self.lc_show["inputs"]["item"] = records + [description_record()]
         self.lc_show["runs"][0]["pr"] = "https://github.com/o/r/pull/1"
         self.write_lc_show()
         (self.stub / "gh-calls.jsonl").unlink()
@@ -665,7 +717,10 @@ class CompletionRepliesTest(ScriptCase):
         )
         self.gh_state = state
         self.write_gh_state()
-        self.lc_show["inputs"]["item"] = [self.decision("inline:71", "b" * 40, path="feature.txt")]
+        self.lc_show["inputs"]["item"] = [
+            self.decision("inline:71", "b" * 40, path="feature.txt"),
+            description_record(),
+        ]
         self.write_lc_show()
         (self.stub / "gh-calls.jsonl").unlink()
 
@@ -735,7 +790,7 @@ class CompletionRepliesTest(ScriptCase):
 
     def test_decision_without_a_new_push_is_not_completed(self):
         self.seed([self.decision("mention:71", "x")], issue_comments=[], review_comments=[], reviews=[])
-        self.lc_show["inputs"]["item"] = [self.decision("mention:71", self.head())]
+        self.lc_show["inputs"]["item"] = [self.decision("mention:71", self.head()), description_record()]
         self.write_lc_show()
 
         result = self.run_script("open-pr.py")
@@ -867,7 +922,10 @@ class CompletionRepliesTest(ScriptCase):
         )
         self.gh_state = state
         self.write_gh_state()
-        self.lc_show["inputs"]["item"] = [self.decision("inline:1287", before, path="feature.txt")]
+        self.lc_show["inputs"]["item"] = [
+            self.decision("inline:1287", before, path="feature.txt"),
+            description_record(),
+        ]
         self.lc_show["runs"][0]["pr"] = "https://github.com/o/r/pull/1"
         self.write_lc_show()
         (self.stub / "gh-calls.jsonl").unlink()
@@ -910,6 +968,8 @@ class StatusBlockTest(ScriptCase):
         return {"name": "review-status-rendered", "label": key, "value": "rendered"}
 
     def set_records(self, records):
+        if not any(r["name"] == "pr-description" for r in records):
+            records = records + [description_record()]
         self.lc_show["inputs"]["item"] = records
         self.write_lc_show()
 
@@ -971,7 +1031,9 @@ class StatusBlockTest(ScriptCase):
     def test_resync_keeps_a_ticked_line_and_never_reverts_it(self):
         pull = self.open_pr([self.status("ac-1")])
         self.edit_body(pull["body"].replace("- [ ] <!-- lc:key=ac-1", "- [x] <!-- lc:key=ac-1"))
-        self.set_records([self.status("ac-1"), self.rendered("ac-1")])
+        self.set_records(
+            [self.status("ac-1"), self.rendered("ac-1"), description_record(body="new body")]
+        )
         (self.work / "feature.txt").write_text("two\n")
         sh("git", "add", "feature.txt", cwd=self.work)
         sh("git", "commit", "--amend", "-m", "feat(x): add the thing\n\nnew body", cwd=self.work)
@@ -1100,8 +1162,7 @@ class StatusBlockTest(ScriptCase):
 
     def test_first_push_with_inline_marker_mentions_keeps_each_marker_once_on_its_own_line(self):
         self.feature_branch()
-        sh("git", "commit", "--amend", "-m", f"feat(x): add the thing\n\n{self.MENTION}", cwd=self.work)
-        self.set_records([self.status("ac-1")])
+        self.set_records([self.status("ac-1"), description_record(body=self.MENTION)])
 
         self.assertEqual(self.run_script("open-pr.py").returncode, 0)
 
@@ -1112,12 +1173,12 @@ class StatusBlockTest(ScriptCase):
 
     def test_resync_treats_inline_marker_mentions_as_text(self):
         self.feature_branch()
-        sh("git", "commit", "--amend", "-m", f"feat(x): add the thing\n\n{self.MENTION}\n\nlast paragraph", cwd=self.work)
-        self.set_records([self.status("ac-1")])
+        record = description_record(body=f"{self.MENTION}\n\nlast paragraph")
+        self.set_records([self.status("ac-1"), record])
         self.assertEqual(self.run_script("open-pr.py").returncode, 0)
         pull = self.read_gh_state()["pulls"][0]
         self.edit_body(pull["body"])
-        self.set_records([self.status("ac-1"), self.status("ac-2")])
+        self.set_records([self.status("ac-1"), self.status("ac-2"), record])
 
         self.rerun()
 
@@ -1169,6 +1230,8 @@ class IntroBlockTest(ScriptCase):
         return {"name": name, "label": label, "value": value}
 
     def set_records(self, records):
+        if not any(r["name"] == "pr-description" for r in records):
+            records = records + [description_record()]
         self.lc_show["inputs"]["item"] = records
         self.write_lc_show()
 
@@ -1209,35 +1272,44 @@ class IntroBlockTest(ScriptCase):
     def body_patches(self):
         return [c for c in self.gh_calls() if c["method"] == "PATCH" and "body" in c["fields"]]
 
-    def test_first_push_writes_the_intro_between_the_item_marker_and_the_body_block(self):
+    def body_block(self):
+        body = self.body()
+        self.assertIn("<!-- lc:body -->", body)
+        return body.split("<!-- lc:body -->\n", 1)[1].split("\n<!-- /lc:body -->", 1)[0]
+
+    def test_first_push_ends_the_body_block_with_the_ticket_and_parent_lines(self):
         self.open_pr(self.full())
 
-        body = self.body()
-        lines = body.split("\n")
+        lines = self.body().split("\n")
         self.assertEqual(lines[0], f"<!-- lc:item={self.item} -->")
-        self.assertEqual(lines[1], "<!-- lc:intro -->")
-        close = lines.index("<!-- /lc:intro -->")
-        self.assertEqual(lines[close + 1], "<!-- lc:body -->")
+        self.assertEqual(lines[1], "<!-- lc:body -->")
         self.assertEqual(
-            lines[2:close],
-            [
-                self.OUTCOME,
-                "",
-                "Ticket: [AB-1: the ticket](https://jira.example/browse/AB-1)",
-                "Parent: [AB-0: the parent](https://jira.example/browse/AB-0)",
-            ],
+            self.body_block(),
+            f"{DESCRIPTION_BODY}\n\n"
+            "Ticket: [AB-1: the ticket](https://jira.example/browse/AB-1)\n"
+            "Parent: [AB-0: the parent](https://jira.example/browse/AB-0)",
         )
+        self.assertNotIn("lc:intro", self.body())
         self.assertEqual(len(self.lc_calls()), 1)
         self.assertEqual(self.lc_calls()[0][2], "pr")
 
-    def test_no_outcome_or_ticket_writes_no_intro_block(self):
+    def test_no_ticket_writes_no_ticket_lines(self):
         self.open_pr([])
 
+        self.assertEqual(self.body_block(), DESCRIPTION_BODY)
         self.assertNotIn("lc:intro", self.body())
 
-    def test_outcome_alone_and_ticket_alone_each_render(self):
+    def test_the_outcome_never_renders_on_the_pr(self):
         self.open_pr([self.record("pr-outcome", self.OUTCOME)])
-        self.assertIn(f"<!-- lc:intro -->\n{self.OUTCOME}\n<!-- /lc:intro -->", self.body())
+
+        self.assertEqual(self.body_block(), DESCRIPTION_BODY)
+        self.assertNotIn(self.OUTCOME, self.body())
+        self.assertNotIn("lc:intro", self.body())
+
+        self.edit_body(self.body())
+        self.rerun()
+
+        self.assertNotIn(self.OUTCOME, self.body())
 
     def test_ticket_alone_renders_only_the_ticket_line(self):
         self.open_pr([self.record("jira", self.TICKET)])
@@ -1257,51 +1329,48 @@ class IntroBlockTest(ScriptCase):
                 self.setUp()
                 result = self.open_pr([self.record("jira", value)])
                 body = self.body()
+                self.assertIn("<!-- lc:body -->", body)
                 self.assertNotIn("Ticket:", body)
                 self.assertNotIn("lc:intro", body)
                 self.assertIn("jira", json.loads(result.stdout)["note"])
 
-    def test_resync_rewrites_the_intro_from_current_records(self):
+    def test_resync_rewrites_the_ticket_lines_from_current_records(self):
         self.open_pr(self.full())
-        body = self.body()
-        edited = body.replace(self.OUTCOME, "operator edit")
-        edited = "above\n" + edited.replace("<!-- /lc:intro -->\n", "<!-- /lc:intro -->\nbetween\n") + "\nbelow"
-        self.edit_body(edited)
-        self.set_records(
-            [self.record("pr-outcome", "New outcome."), self.record("jira", self.TICKET)]
-        )
+        edited = self.body().replace(DESCRIPTION_BODY, "operator edit")
+        self.edit_body("above\n" + edited + "\nbelow")
+        self.set_records([self.record("jira", self.TICKET)])
 
         self.rerun()
 
         after = self.body()
-        self.assertIn("<!-- lc:intro -->\nNew outcome.\n\nTicket:", after)
+        self.assertIn(f"{DESCRIPTION_BODY}\n\nTicket:", after)
         self.assertNotIn("operator edit", after)
         self.assertNotIn("Parent:", after)
         self.assertTrue(after.startswith("above\n"))
         self.assertTrue(after.endswith("\nbelow"))
-        self.assertIn("<!-- /lc:intro -->\nbetween\n<!-- lc:body -->", after)
 
-    def test_intro_is_added_to_a_body_that_has_only_the_body_block(self):
+    def test_resync_adds_no_intro_block_to_a_body_that_has_only_the_body_block(self):
         self.open_pr([])
         self.edit_body(self.body())
-        self.set_records([self.record("pr-outcome", self.OUTCOME)])
+        self.set_records([self.record("pr-outcome", self.OUTCOME), self.record("jira", self.TICKET)])
 
         self.rerun()
 
-        self.assertIn(
-            f"<!-- lc:intro -->\n{self.OUTCOME}\n<!-- /lc:intro -->\n<!-- lc:body -->", self.body()
-        )
-
-    def test_intro_is_removed_when_nothing_remains_to_render(self):
-        self.open_pr(self.full())
-        self.assertIn("<!-- lc:intro -->", self.body())
-        self.edit_body(self.body())
-        self.set_records([])
-
-        self.rerun()
-
+        self.assertIn("Ticket:", self.body_block())
         self.assertNotIn("lc:intro", self.body())
-        self.assertIn("<!-- lc:body -->", self.body())
+        self.assertNotIn(self.OUTCOME, self.body())
+
+    def test_resync_removes_an_intro_block_left_by_an_earlier_version(self):
+        self.open_pr(self.full())
+        old = f"<!-- lc:intro -->\n{self.OUTCOME}\n<!-- /lc:intro -->\n"
+        self.edit_body(self.body().replace("<!-- lc:body -->", old + "<!-- lc:body -->", 1))
+        self.assertIn(old, self.body())
+
+        self.rerun()
+
+        self.assertIn(DESCRIPTION_BODY, self.body_block())
+        self.assertNotIn("lc:intro", self.body())
+        self.assertNotIn(self.OUTCOME, self.body())
 
     def test_ticket_is_left_out_when_the_squash_message_is_the_pr_body(self):
         self.feature_branch()
@@ -1313,7 +1382,7 @@ class IntroBlockTest(ScriptCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         body = self.body()
-        self.assertIn(self.OUTCOME, body)
+        self.assertIn(DESCRIPTION_BODY, body)
         self.assertNotIn("Ticket:", body)
         self.assertNotIn("Parent:", body)
         self.assertNotIn("jira.example", body)
@@ -1329,7 +1398,7 @@ class IntroBlockTest(ScriptCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         body = self.body()
-        self.assertIn(self.OUTCOME, body)
+        self.assertIn(DESCRIPTION_BODY, body)
         self.assertNotIn("jira.example", body)
         self.assertIn("could not be read", json.loads(result.stdout)["note"])
 

@@ -10,6 +10,7 @@ produces:
   deferred-findings: optional
   review-status: optional
   pr-outcome: optional
+  pr-description: optional
 detail: [outcome, report, out:branch, out:deferred-findings]
 ---
 
@@ -97,11 +98,10 @@ You are an ephemeral implement-features agent in lightcycle. You claim ONE step,
 8. Commit incrementally as you progress - keep work on the branch, not loose in the worktree, so it survives a reclaim. To set work aside, never run a bare `git stash` and never drop or pop a stash by its index - the stash stack is shared with other sessions: make a WIP commit on the branch and undo it later with `git reset --soft HEAD~1`.
    - **Required commit shape.** Unless the spec, the brief or `WORKSPACE/CLAUDE.md` requires a specific commit shape (a set number of commits, or a split by kind of change) - then build exactly that shape instead, say so in the reflection, and read the "exactly `1`" count below as that shape's own count.
    - **Squash.** Before finishing, squash into a SINGLE commit, as set out in the squash procedure below.
-   - **Subject.** Subject: an imperative, concise summary in the repo's own commit-subject convention, read from `WORKSPACE/CLAUDE.md` or the recent history of `BASE_REF`. Do NOT put the spec id in the subject. The commit body is the PR description and is read by someone browsing this repo's history who has never seen the pipeline, so write what changed and why in the repo's own terms; use no step names, no narration of the item's process and no notes addressed to the pipeline, while the repo's own domain words are fine. An optional `Check by hand:` line is only for behaviour CI cannot exercise (for example a packaged app); write no `Tested:` or `Not tested here:` list, since CI is the record.
-   - **Follow-ups noticed.** A real defect you found and deliberately did not fix in this item goes in the commit body on a line beginning `Follow-ups noticed:`, naming what it is, where, and why it is not fixed here - the reflection is audit-only and reaches no gate, while the commit body reaches the PR description the driver reads at the gate. Check every code fact the line states (a file, symbol or behaviour) against the base branch with one command, and say why an approach you tried and dropped was dropped.
+   - **Subject.** Subject: an imperative, concise summary in the repo's own commit-subject convention, read from `WORKSPACE/CLAUDE.md` or the recent history of `BASE_REF`. Do NOT put the spec id in the subject. The commit message describes the change only, for someone browsing this repo's history: no step names, no narration of the item's process, no notes to the pipeline and no follow-ups. Write what changed and why in the repo's own terms; the repo's own domain words are fine.
    - **Push.** Push (an existing PR picks it up on rework).
    - **Driver checks.** For each Acceptance bullet of the spec, or of the brief where there is no spec, marked `(driver, at review)`, record one status line with `lc attach STEP review-status --label ac-N "<the bullet's first words>: pending driver measurement"`, where N is the bullet's 1-based position in that Acceptance section when it is first recorded (a rework reuses the label already recorded for that bullet, and a bullet added by a spec amendment takes the next unused number) and the value is one line. Write nothing about it in the commit body: open-pr renders these lines into a status block of the PR body, where the driver clears them. Do not claim a result for the bullet and do not leave it unrecorded: the driver measures it at review.
-   - **Outcome.** On every pass, read the spec's `## Outcome` section and record it with `lc attach STEP pr-outcome "<the section's text, whitespace collapsed to one line>"`; open-pr renders it into an intro block above the commit text of the PR body. When the section starts `none:` or is absent, attach nothing and never write an outcome of your own. Add no outcome to the commit body: it keeps design properties (caching, paging, error mapping) only.
+   - **Outcome.** On every pass, read the spec's `## Outcome` section and record it with `lc attach STEP pr-outcome "<the section's text, whitespace collapsed to one line>"`; the PR gate shows it, and it never renders on the PR. When the section starts `none:` or is absent, attach nothing and never write an outcome of your own. Add no outcome to the commit body: it keeps design properties (caching, paging, error mapping) only.
 
 9. Reflect before closing - and aim it at the scenarios you were handed: `lc attach STEP reflection "<text>"`. Were the scenarios complete, unambiguous, faithful to the spec, and actually implementable? What gaps, contradictions, or missing cases surfaced only when you tried to make them green? This is the signal on how well feature-writer did - one or two honest sentences beat a checklist; skip only if truly nothing.
 10. `lc done STEP done` (-> open-pr). One-line summary. Pass `--note` to prime whoever reads it next (open-pr, then review-code once CI is green) - a risk or the reason for a rework; never a pass/fail assessment. **Required closing note.** The closing `--note` is never skipped: it names, in plain words within the plain-language limits, anything a person reading this pass must know - a decision taken that the spec did not dictate, a premise in the spec found wrong or a deviation from it (from BRIEF in `scope-and-code`, from SPEC in `build-workflow`), saying what was asked and what was done instead, or a request only partly met - or states "nothing to report" when there is none. If step 6 recorded or extended a spec-amendment this pass, the note must name it: `"spec amendment recorded on the item: lc show ITEM, spec-amendment."`, prepended to any other note content. EXIT.
@@ -110,7 +110,11 @@ You are an ephemeral implement-features agent in lightcycle. You claim ONE step,
 
 The repo's `CLAUDE.md` (read explicitly at WORKSPACE, per step 2) carries the conventions and craft skills - follow it and the surrounding code. lightcycle imposes no structure of its own.
 
-**Deferred findings.** This step records a finding it is not fixing when the commit body carries a `Follow-ups noticed:` line.
+**PR description.** Every pass that closes `done` writes the `pr-description` title and body, after its last commit and before `lc done`.
+
+@include pr-description
+
+**Deferred findings.** This step records a finding it is not fixing when it finds a real defect that it deliberately does not fix in this item.
 
 @include deferred-findings
 

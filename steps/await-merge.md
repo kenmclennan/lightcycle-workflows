@@ -4,11 +4,12 @@ accepts:
   digest: optional
   brief: optional
   deferred-findings: optional
+  pr-outcome: optional
 produces:
   pr: required
 presents: pr
 # prettier-ignore
-detail: [pr, report, in:digest, in:brief, in:deferred-findings]
+detail: [pr, report, in:digest, in:brief, in:pr-outcome, in:deferred-findings]
 ---
 
 # Await-merge (you + driver)
