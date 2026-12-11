@@ -1,5 +1,5 @@
 ---
-review: next
+review: next, complete
 model: opus
 effort: high
 accepts:
