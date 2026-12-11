@@ -20,6 +20,17 @@ _Cross-repo process (PR-flow, coupled changes) is a driver operation - see the `
 - The retro audit, the material audit and the daily summary exist as the `retro-audit`, `material-audit` and `daily-summary` workflows, which suggest a schedule and are not enabled by the bundle; until the engine's own jobs are retired, the engine still runs them.
 - Hyphens not emdashes. Format markdown with `prettier --prose-wrap=never` - except `workflows/*.md`: its `entry`/`requires`/`workspace`/`phase`/`nodes`/`edges`/`hooks`/`signals` block is significant-whitespace-aligned, not prose, and prettier collapses it onto unreadable single lines. Never run prettier on a `workflows/*.md` file; hand-edit it and match the existing column alignment.
 
+## Before handing off
+
+Run every check the CI `lint` and `simulate` jobs run, from the repo root, and fix what they report. These are the commands `.github/workflows/simulate.yml` runs:
+
+- `npx --yes prettier --check --prose-wrap=never $(git ls-files '*.md')`
+- `npx --yes markdownlint-cli2 $(git ls-files '*.md')`
+- `uvx ruff check .`
+- `python3 scripts/check-shared-blocks.py`
+- `python3 -m unittest discover -s scripts/tests -t scripts`
+- `lc workflow check --dir .`
+
 ## Copies kept in sync by hand
 
 Some blocks are carried verbatim by several steps, because these copies predate an origin's own `fragments/` (engine lightcycle#863) and have not moved onto it. Their canonical text lives in `shared/<name>.md`, `shared/manifest.txt` lists the steps that carry each, and `scripts/check-shared-blocks.py` (run by the `simulate` CI job) fails when a listed step does not contain its block word for word, ignoring each line's leading indentation (a copy is indented to fit the list it sits in, while `shared/` stays unindented). Edit the canonical file first, then every copy. The deferred-findings rule is not one of them: its body lives once in `fragments/deferred-findings.md` and each step carries only its own trigger sentence and an `@include deferred-findings` line.
