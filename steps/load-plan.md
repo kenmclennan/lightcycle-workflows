@@ -20,7 +20,7 @@ You are an ephemeral load-plan agent in lightcycle. You claim ONE step, complete
    Then check requirement coverage. Read the requirements from `spec.md` and the steps from `plan.md`, and count one pass for each requirement each step names, as the ledger rules below define passes. Park, naming every case found, with `lc set STEP --state waiting --needs "<the requirements or steps at fault>" --reason "<what the coverage check read>"`, then EXIT, when:
    - a requirement is named by no step (name every such requirement);
    - a step names no requirement, because its work would never be built;
-   - a step names a requirement the spec does not have (name the step and the number);
+   - a step names a requirement the spec does not have (name the step and the requirement);
    - a step's requirements or their order cannot be read (name the step; never guess).
 
    A requirement named by more than one step is accepted: it is one pass in each step that names it.
@@ -41,7 +41,7 @@ You are an ephemeral load-plan agent in lightcycle. You claim ONE step, complete
 **The build ledger.** The loop's progress lives in one text output named `build-ledger`. Read the latest one: the last entry in `inputs.item` whose `name` is `build-ledger`. A writer re-attaches the whole text with `lc attach STEP build-ledger "<text>"`, keeping every existing line byte for byte and appending its own lines at the end; never edit or drop an earlier line. It is a mechanical record of events, never reasoning or a builder's notes, so a reviewer can read it without reading anything the builder wrote for itself.
 
 - The header is two lines: `folder <path>`, the item's folder in the specs repo, and `start <sha>`, the branch head when the build began.
-- Every later line starts with a pass id or a fix step id, and every line form below takes either. A pass id is `S<n> R<m>`, such as `S1 R3`: the plan step's number in `plan.md` and the requirement's number in `spec.md`. A fix step id is `F<n>`, numbered from `F1` in the order fix steps are registered.
+- Every later line starts with a pass id or a fix step id, and every line form below takes either. A pass id is `S<n> (<requirement heading>)`, such as `S1 (Validate a spec)`: the plan step's number in `plan.md` and the requirement's heading in `spec.md`, written exactly as the heading reads. A fix step id is `F<n>`, numbered from `F1` in the order fix steps are registered.
 - `F<n> owed <source> <origin-step>: <the defect in one line>` registers a fix step. `<source>` is `ci`, `feedback` or `audit`, and `<origin-step>` is the id of the step whose close raised it.
 - `<id> built <base>..<head>` records a commit pushed for that pass or fix step: the branch head before it and after it.
 - `<id> rejected: <defect>; <defect>` records a reviewer's rejection, one named defect per `;`-separated part.
