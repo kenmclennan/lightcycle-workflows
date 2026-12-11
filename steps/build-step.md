@@ -13,6 +13,7 @@ produces:
   build-ledger: required
   builder-choices: optional
   deferred-findings: optional
+  pr-description: optional
 detail:
   [
     outcome,
@@ -47,7 +48,7 @@ You are an ephemeral build-step agent in lightcycle. You claim ONE step, complet
    - **Verify with targeted tests only:** this pass's own tests, plus every guardrail check the plan's Guardrails name that the repo has at this head. A check not yet built is owed only in the closing pass of a step whose text names it. Read each command from `WORKSPACE/CLAUDE.md`, the README or the build file, and run it through the repo's own scripts. Do not run the full suite: it runs once, in CI, when the build is complete. Judge each run by its exit status, never by how its last lines look; never pipe a gate into `tail` or `head`.
    - **A choice the plan did not settle** (a name, a helper's shape, a library call) is yours to make; record each one as a line `<id>: <the choice and why>` in `builder-choices`, appended to the latest such entry in `inputs.item` with every existing line kept, and re-attach the whole text with `lc attach STEP builder-choices "<text>"`.
 7. **Stuck.** When it cannot be built as the plan states it - the plan or spec is wrong, silent where it must speak, or contradicts a guardrail or a decision - do not guess and do not change the plan. Commit nothing unverified. Discard this run's uncommitted work (`git reset --hard HEAD`, then `git clean -fd`) so the worktree is clean. Append `<id> stuck: <the one question a human must answer>` to the ledger, attach it, and `lc done STEP stuck --note "<the question and what in the plan or spec raised it>"`. EXIT.
-8. Commit and push. Let BASE be `git rev-parse HEAD` before committing. Stage this run's files by explicit path, never `git add -A` or `git add .`, and make one plain commit. The subject and body follow the repo's own convention, read from `WORKSPACE/CLAUDE.md` or the recent history of BASE_REF, and say what changed and why in the repo's own terms: no step ids, no plan or ledger words and nothing addressed to the pipeline, because the PR's description is built from a commit message. Push at once with `git push origin BRANCH`, never forcing. Then append `<id> built <BASE>..<the new head>` to the ledger and attach it. Set work aside only as the block below says.
+8. Commit and push. Let BASE be `git rev-parse HEAD` before committing. Stage this run's files by explicit path, never `git add -A` or `git add .`, and make one plain commit. The subject and body follow the repo's own convention, read from `WORKSPACE/CLAUDE.md` or the recent history of BASE_REF, and say what changed and why in the repo's own terms: no step ids, no plan or ledger words and nothing addressed to the pipeline, because it is the repo's own history. Push at once with `git push origin BRANCH`, never forcing. Then append `<id> built <BASE>..<the new head>` to the ledger and attach it. Set work aside only as the block below says.
 9. Reflect: `lc attach STEP reflection "<text>"` - what helped or got in the way, such as a plan gap you had to work around or a command that failed. Skip only if truly nothing.
 10. `lc done STEP done --note "<the pass or fix step built and how it was verified>"`. The closing note follows the rule below. EXIT.
 
@@ -85,6 +86,10 @@ To set work aside, never run a bare `git stash` and never drop or pop a stash by
 **Required closing note.** The closing `--note` is never skipped: it names, in plain words within the plain-language limits, anything a person reading this pass must know - a decision taken that the spec did not dictate, a premise in the spec found wrong or a deviation from it (from BRIEF in `scope-and-code`, from SPEC in `build-workflow`), saying what was asked and what was done instead, or a request only partly met - or states "nothing to report" when there is none.
 
 **A rework from a PR comment: the attached comment text is the request.** When `inputs.previous.report` names comments by label (`inline:<id>`, `review:<id>` or `mention:<id>`), the request is the `value` of each `inputs.item` entry whose `name` is `feedback-request` and whose `label` is one of those labels, read in full and unchanged. The one-line gist beside a label is only a label for that comment: where gist and text differ, the text governs, and the gist never narrows, widens or reverses it. Act on every instruction in each text, prohibitions ("do not ...") as much as requests. A named label with no `feedback-request` entry means the text did not arrive: do not work from the gist; `lc set STEP --state waiting --needs "feedback-request <label> is missing from inputs.item" --reason "<what the report named>"` and EXIT. A report that names no such label (a rework from CI or review) leaves this paragraph unused.
+
+**PR description.** Write the `pr-description` title and body only when this pass or fix step is the last one owed: every other pass the plan names, and every other `owed` fix step, has a `passed` line. Write it after the push and before `lc done`, and describe the whole change. The PR opens right after that pass is reviewed, so the record describes what the PR holds. A rejected last pass is rebuilt under the same condition, and a later fix step meets it again.
+
+@include pr-description
 
 **Deferred findings.** This step records a finding it is not fixing when it finds a real defect outside the step it is building.
 

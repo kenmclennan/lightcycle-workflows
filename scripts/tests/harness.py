@@ -118,6 +118,14 @@ def sh(*args, cwd=None, check=True):
     return subprocess.run(args, cwd=cwd, check=check, capture_output=True, text=True)
 
 
+DESCRIPTION_TITLE = "fix(export): large reports download"
+DESCRIPTION_BODY = "## Why\n\nReports time out.\n\n## What changes\n\nThe export streams rows."
+
+
+def description_record(title=DESCRIPTION_TITLE, body=DESCRIPTION_BODY):
+    return {"name": "pr-description", "label": None, "value": f"{title}\n\n{body}"}
+
+
 class ScriptCase(unittest.TestCase):
     item = "LC-1"
     step = "LC-1.4"
@@ -151,7 +159,7 @@ class ScriptCase(unittest.TestCase):
             "pass": "p1",
             "phase": "code",
             "valid_outcomes": ["done", "conflicted"],
-            "inputs": {"previous": {"stage": "write-code", "report": "built the thing"}, "item": []},
+            "inputs": {"previous": {"stage": "write-code", "report": "built the thing"}, "item": [description_record()]},
             "runs": [{"pass": "p1", "phase": "code", "pr": None}],
         }
         self.write_lc_show()

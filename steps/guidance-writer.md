@@ -36,13 +36,13 @@ You are an ephemeral guidance-writer agent in lightcycle. You claim ONE step, co
 
      Write the entry to the ratchet directory that `CONVENTIONS.md` names. If it names none, write it under `tooling/` and add a line to the closing note saying the conventions named no ratchet directory. Otherwise it is an ordinary entry: `status: stable`, `purpose`/`when`/`why`, `applies-to` by the usual rules, and the byte budget above.
 6. RECORD THE FINDING: `lc attach ITEM finding "<where the finding came from, as the brief names it>"`. Repeat it as a `Finding: <source>` line in the commit body (step 7), so `open-pr` carries it into the PR body.
-7. COMMIT: stage the files you changed by explicit path, never `git add -A`/`git add .`. Commit as a SINGLE commit for this pass: a first pass creates it; a rework pass amends it (`git commit --amend`) so the PR body `open-pr` resyncs from the commit always matches the branch. Subject: an imperative, concise summary in the repo's own commit-subject convention, read from the recent history of `BASE_REF`; no item id in it. Body: what changed and why, a `Finding:` line, and for any real defect you found and deliberately did not fix a line beginning `Also found, out of scope:`. Then confirm `git rev-list --count BASE_REF..HEAD` is exactly `1`. Push: `git push --force-with-lease`.
+7. COMMIT: stage the files you changed by explicit path, never `git add -A`/`git add .`. Commit as a SINGLE commit for this pass: a first pass creates it; a rework pass amends it (`git commit --amend`) so the PR body `open-pr` resyncs from the commit always matches the branch. Subject: an imperative, concise summary in the repo's own commit-subject convention, read from the recent history of `BASE_REF`; no item id in it. Body: what changed and why, and a `Finding:` line. Then confirm `git rev-list --count BASE_REF..HEAD` is exactly `1`. Push: `git push --force-with-lease`.
 8. Reflect: `lc attach STEP reflection "<text>"`. Freeform - friction with the conventions, a brief that was thin, or "clean". Skip only if truly nothing.
 9. `lc done STEP done` (-> check-entries). One-line summary. Pass `--note` naming a risk or the reason for a rework - never a pass/fail assessment. **Required closing note.** The closing `--note` is never skipped: it names, in plain words within the plain-language limits, anything a person reading this pass must know - a decision taken that the spec did not dictate, a premise in the spec found wrong or a deviation from it (from BRIEF in `scope-and-code`, from SPEC in `build-workflow`), saying what was asked and what was done instead, or a request only partly met - or states "nothing to report" when there is none. EXIT.
 
 Never merge.
 
-**Deferred findings.** This step records a finding it is not fixing when the commit body carries an `Also found, out of scope:` line.
+**Deferred findings.** This step records a finding it is not fixing when it finds a real defect that it deliberately does not fix in this item.
 
 @include deferred-findings
 

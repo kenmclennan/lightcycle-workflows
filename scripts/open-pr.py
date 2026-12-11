@@ -17,6 +17,12 @@ STATUS_CLOSE = "<!-- /lc:status -->"
 STATUS_HEADING = "**Waiting on the driver**"
 STATUS_LINE = re.compile(r"^\s*- \[[ xX]\] <!-- lc:key=(\S+) -->")
 CODE_PHASES = ("code", "change")
+MANAGED_MARKERS = (INTRO_OPEN, INTRO_CLOSE, BODY_OPEN, BODY_CLOSE, STATUS_OPEN, STATUS_CLOSE)
+DESCRIPTION_RECOVERY = (
+    "attach one to the step that built the change with lc attach <that step> pr-description "
+    "--file <path> --replace, not to the item (an item record overrides every later rework), "
+    "then set this step ready"
+)
 ROBOT = "\U0001F916"
 
 
@@ -138,36 +144,20 @@ def quote_block(quote, stage):
     return f"\n\n## Closing note from {stage}\n\n{quote}"
 
 
-TESTED_HEADING = re.compile(r"^(Tested|Not tested here):")
-
-
-def code_message(message):
-    lines = []
-    skipping = False
-    for line in message.splitlines():
-        if skipping:
-            if line.strip() and (line[0].isspace() or line.lstrip().startswith("-")):
-                continue
-            skipping = False
-        if TESTED_HEADING.match(line):
-            skipping = True
-            continue
-        if line.startswith("Also found, out of scope:"):
-            line = "Follow-ups noticed:" + line[len("Also found, out of scope:"):]
-        lines.append(line)
-    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
-
-
-def managed_block(quote, stage, code):
+def managed_block(quote, stage, description=None, tickets=""):
+    if description:
+        body = description[1]
+        if tickets:
+            body = f"{body}\n\n{tickets}"
+        return f"\n{body}\n"
     message = git("log", "-1", "--format=%B").rstrip()
-    if code:
-        return f"\n{code_message(message)}\n"
     return f"\n{message}{quote_block(quote, stage)}\n"
 
 
 class Context:
-    def __init__(self, quote, stage, code, status=None, rendered=None, intro=None):
-        self.intro = intro or []
+    def __init__(self, quote, stage, code, status=None, rendered=None, description=None):
+        self.description = description
+        self.tickets = ""
         self.quote = quote
         self.stage = stage
         self.code = code
@@ -177,7 +167,7 @@ class Context:
 
 
 def render_body_block(inner, ctx):
-    return managed_block(ctx.quote, ctx.stage, ctx.code)
+    return managed_block(ctx.quote, ctx.stage, ctx.description, ctx.tickets)
 
 
 def one_line(value):
@@ -207,9 +197,7 @@ def render_status_block(inner, ctx):
 
 
 def render_intro_block(inner, ctx):
-    if not ctx.intro:
-        return None
-    return "\n" + "\n\n".join(ctx.intro) + "\n"
+    return None
 
 
 def always(ctx):
@@ -248,11 +236,7 @@ def last_entries(step, name):
     return latest
 
 
-def build_intro(step, owner, repo, notes):
-    paragraphs = []
-    outcome = one_line(last_entries(step, "pr-outcome").get("", ""))
-    if outcome:
-        paragraphs.append(outcome)
+def ticket_lines(step, owner, repo, notes):
     lines = []
     for label, field in (("", "Ticket"), ("parent", "Parent")):
         entries = last_entries(step, "jira")
@@ -275,16 +259,26 @@ def build_intro(step, owner, repo, notes):
                 "ticket link left out: this repo builds its squash commit message from the PR description"
             )
         else:
-            paragraphs.append(
-                "\n".join(f"{field}: [{escape_title(title)}]({url})" for field, (url, title) in lines)
-            )
-    return paragraphs
+            return "\n".join(f"{field}: [{escape_title(title)}]({url})" for field, (url, title) in lines)
+    return ""
 
 
 def find_marker(body, marker, start=0):
     pattern = re.compile(r"^[ \t\r]*(" + re.escape(marker) + r")[ \t\r]*$", re.MULTILINE)
     match = pattern.search(body, start)
     return match.start(1) if match else -1
+
+
+def read_description(step):
+    value = last_entries(step, "pr-description").get("", "").strip()
+    title, _, body = value.partition("\n")
+    title, body = title.strip(), body.strip()
+    if not title or not body:
+        raise Fail(f"no usable pr-description (a title line, then a body): {DESCRIPTION_RECOVERY}")
+    for marker in MANAGED_MARKERS:
+        if find_marker(body, marker) != -1:
+            raise Fail(f"pr-description holds the marker line {marker}: {DESCRIPTION_RECOVERY}")
+    return title, body
 
 
 def block_span(body, open_marker, close_marker):
@@ -335,7 +329,7 @@ def apply_blocks(body, ctx, create_missing=True):
 
 
 def new_body(item, ctx):
-    base = f"<!-- lc:item={item} -->\n{BODY_OPEN}{managed_block(ctx.quote, ctx.stage, ctx.code)}{BODY_CLOSE}"
+    base = f"<!-- lc:item={item} -->\n{BODY_OPEN}{render_body_block(None, ctx)}{BODY_CLOSE}"
     body, _ = apply_blocks(base, ctx)
     return body
 
@@ -355,6 +349,12 @@ def resync_body(body, item, ctx):
     return apply_blocks(body, ctx)
 
 
+def pr_title(ctx):
+    if ctx.description:
+        return ctx.description[0]
+    return git("log", "-1", "--format=%s")
+
+
 def resync_existing(pr, owner, repo, item, ctx):
     num = pr["number"]
     path = f"repos/{owner}/{repo}/pulls/{num}"
@@ -364,7 +364,7 @@ def resync_existing(pr, owner, repo, item, ctx):
     updated, skipped = resync_body(current_body, item, ctx)
     if updated is not None and updated != current_body:
         fields["body"] = updated
-    title = git("log", "-1", "--format=%s")
+    title = pr_title(ctx)
     if title != current.get("title"):
         fields["title"] = title
     if fields:
@@ -387,7 +387,7 @@ def base_branch():
 
 
 def create_pr(owner, repo, branch, item, ctx):
-    title = git("log", "-1", "--format=%s")
+    title = pr_title(ctx)
     fields = {
         "title": title,
         "body": new_body(item, ctx),
@@ -651,6 +651,7 @@ def main():
         code,
         latest_records(step, "review-status"),
         latest_records(step, "review-status-rendered"),
+        read_description(step) if code else None,
     )
 
     notes = []
@@ -674,7 +675,7 @@ def main():
     refuse_base_subject_repeat(base_ref())
 
     if code:
-        ctx.intro = build_intro(step, owner, repo, notes)
+        ctx.tickets = ticket_lines(step, owner, repo, notes)
 
     existing = find_pr(owner, repo, branch)
     if existing:
