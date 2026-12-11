@@ -8,7 +8,7 @@
 
 **Phases:** `code` (the item's own repo) only. The loop runs before any PR exists, so no CI runs between passes. The whole item is one engine pass: the loop's back-edges are rounds within it, and the bundle declares no `pass-end:`.
 
-The graph is `workflows/large-change.md`; the step prompts are in `steps/*.md`. The spec and plan format is defined only in the lightcycle plugin's specify skill (`skills/specify/references/spec.md` and `plan.md`); the steps read it from the installed plugin and never restate it. The loop's progress is a mechanical record in the `build-ledger` output: one line per pass or fix step built, rejected, passed, stuck or ruled, and per fix step owed. A pass id is `S<n> R<m>`, such as `S1 R3`.
+The graph is `workflows/large-change.md`; the step prompts are in `steps/*.md`. The spec and plan format is defined only in the lightcycle plugin's specify skill (`skills/specify/references/spec.md` and `plan.md`); the steps read it from the installed plugin and never restate it. The loop's progress is a mechanical record in the `build-ledger` output: one line per pass or fix step built, rejected, passed, stuck or ruled, and per fix step owed. A pass id is `S<n> (<requirement heading>)`, such as `S1 (Validate a spec)`: the plan step's number and the requirement's heading.
 
 ## Flow
 
