@@ -66,7 +66,7 @@ You are an ephemeral design-workflow agent in lightcycle. You claim ONE step, co
 
 7. Write the spec's `## Deferred findings` section, right after `## Sources`. Always present - write "None" explicitly when step 3's verification turned up nothing this design is declining to fix. A deferred finding is a defect found while reading BRIEF, CODE_PATH, or sibling specs and left unfixed here - never a line that also belongs under `## Out of scope`. Name the defect, where it lives, and why it is not fixed now, so the driver can file it standalone without re-deriving it from this spec's prose.
 8. Write BRIEF's content to `<project>/<ITEM>-brief.md` inside WORKSPACE (the same `<project>` as step 5), so the spec PR shows both the settled design and its formalization.
-9. Commit the spec and the brief on the branch. Subject: an imperative, concise subject describing the design, in the specs repo's own commit-subject convention, read from its `CLAUDE.md`. Do NOT put the item/spec id in the subject - `spec-open-pr` appends it.
+9. Commit the spec and the brief on the branch. Subject: an imperative, concise subject describing the design, in the specs repo's own commit-subject convention, read from its `CLAUDE.md`. Do NOT put the item/spec id in the subject.
 10. `lc attach ITEM spec <project>/<ITEM>-<slug>.md --replace` to attach it, with the same `<project>` as step 5. `--replace` matters: `spec` is resolved by type alone (one per item, no phase label), and the first match wins - a plain attach on a rework pass leaves a second row and every consumer keeps reading the first, stale one.
 11. Reflect: `lc attach STEP reflection "<text>"`. Freeform - a design tradeoff you had to settle without a clear precedent, or "clean". Skip only if truly nothing.
 
