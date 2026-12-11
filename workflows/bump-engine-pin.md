@@ -10,14 +10,15 @@ schedule:
 # Bump-engine-pin
 
 One item, one id, one phase, one PR. `audit-engine-pin` reads the repo's currently-deployed engine
-pin and staleness threshold off the base branch - the repo's `CLAUDE.md` `## Engine pin` section says
-where they live - and compares the pin to the engine repo's own `main` via the GitHub compare API.
-At or below the configured threshold there is nothing to do - it closes the item itself (`clean`)
-with no PR opened. Above threshold it bumps the pin to the engine's current `main` sha, commits, and
-hands off to the same generic PR/CI machinery every other bundle here already has: open a PR, watch
-its own gate run (the very CI workflow this item edits), human reviews and merges, cleanup closes
-the item. `audit-engine-pin` is the only stage that carries
-this pipeline's own subject matter; everything after it is unmodified reuse.
+pin and staleness threshold off the base branch - the repo's `CLAUDE.md` `## Engine pin` section
+says where they live - and compares the pin to the engine repo's own `main` via the GitHub compare
+API. At or below the configured threshold there is nothing to do - it closes the item itself
+(`clean`) with no PR opened - unless the item's description carries a `Required engine commit:
+<sha>` line the pin does not contain, which bumps whatever the drift. Above threshold it bumps the
+pin to the engine's current `main` sha, commits, and hands off to the same generic PR/CI machinery
+every other bundle here already has: open a PR, watch its own gate run (the very CI workflow this
+item edits), human reviews and merges, cleanup closes the item. `audit-engine-pin` is the only stage
+that carries this pipeline's own subject matter; everything after it is unmodified reuse.
 
 Filing this workflow is a human act unless an operator enables its suggested schedule. The
 `schedule:` block is a suggestion: the bundle never enables it. Once enabled, the daily guard
