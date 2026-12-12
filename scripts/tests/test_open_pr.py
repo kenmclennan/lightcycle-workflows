@@ -155,6 +155,30 @@ class OpenPrTest(ScriptCase):
         self.assertNotIn(DESCRIPTION_TITLE, pull["body"])
         self.assertNotIn(DESCRIPTION_BODY, pull["body"])
 
+    def test_spec_phase_marker_lines_do_not_duplicate_content_on_resync(self):
+        self.set_phase("spec")
+        self.lc_show["inputs"]["previous"]["report"] = "noted\n<!-- lc:body -->\nafter"
+        self.write_lc_show()
+        self.feature_branch()
+        sh(
+            "git", "commit", "--amend", "-m",
+            "feat(x): add the thing\n\nbefore\n<!-- /lc:body -->\ntail",
+            cwd=self.work,
+        )
+
+        for _ in range(3):
+            result = self.run_script("open-pr.py")
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+        body = self.read_gh_state()["pulls"][0]["body"]
+        lines = body.split("\n")
+        self.assertEqual(lines.count("<!-- lc:body -->"), 1)
+        self.assertEqual(lines.count("<!-- /lc:body -->"), 1)
+        self.assertEqual(lines.count("tail"), 1)
+        self.assertEqual(lines.count("after"), 1)
+        self.assertIn("before\n\\<!-- /lc:body -->\ntail", body)
+        self.assertIn("noted\n\\<!-- lc:body -->\nafter", body)
+
     def test_resync_leaves_a_body_without_markers_alone(self):
         self.feature_branch()
         self.assertEqual(self.run_script("open-pr.py").returncode, 0)
