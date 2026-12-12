@@ -149,7 +149,7 @@ def managed_block(quote, stage, description=None, tickets=""):
             body = f"{body}\n\n{tickets}"
         return f"\n{body}\n"
     message = git("log", "-1", "--format=%B").rstrip()
-    return f"\n{message}{quote_block(quote, stage)}\n"
+    return f"\n{escape_markers(message + quote_block(quote, stage))}\n"
 
 
 class Context:
@@ -236,9 +236,18 @@ def ticket_lines(step, owner, repo, notes):
     return ""
 
 
+def marker_line(marker):
+    return re.compile(r"^[ \t\r]*(" + re.escape(marker) + r")[ \t\r]*$", re.MULTILINE)
+
+
+def escape_markers(text):
+    for marker in (BODY_OPEN, BODY_CLOSE):
+        text = marker_line(marker).sub(lambda m: m.group(0).replace(marker, "\\" + marker), text)
+    return text
+
+
 def find_marker(body, marker, start=0):
-    pattern = re.compile(r"^[ \t\r]*(" + re.escape(marker) + r")[ \t\r]*$", re.MULTILINE)
-    match = pattern.search(body, start)
+    match = marker_line(marker).search(body, start)
     return match.start(1) if match else -1
 
 
