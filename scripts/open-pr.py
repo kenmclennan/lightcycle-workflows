@@ -14,8 +14,6 @@ INTRO_OPEN = "<!-- lc:intro -->"
 INTRO_CLOSE = "<!-- /lc:intro -->"
 STATUS_OPEN = "<!-- lc:status -->"
 STATUS_CLOSE = "<!-- /lc:status -->"
-STATUS_HEADING = "**Waiting on the driver**"
-STATUS_LINE = re.compile(r"^\s*- \[[ xX]\] <!-- lc:key=(\S+) -->")
 CODE_PHASES = ("code", "change")
 MANAGED_MARKERS = (INTRO_OPEN, INTRO_CLOSE, BODY_OPEN, BODY_CLOSE, STATUS_OPEN, STATUS_CLOSE)
 DESCRIPTION_RECOVERY = (
@@ -155,15 +153,12 @@ def managed_block(quote, stage, description=None, tickets=""):
 
 
 class Context:
-    def __init__(self, quote, stage, code, status=None, rendered=None, description=None):
+    def __init__(self, quote, stage, code, description=None):
         self.description = description
         self.tickets = ""
         self.quote = quote
         self.stage = stage
         self.code = code
-        self.status = status or {}
-        self.rendered = rendered or {}
-        self.to_render = []
 
 
 def render_body_block(inner, ctx):
@@ -174,29 +169,7 @@ def one_line(value):
     return " ".join(value.split())
 
 
-def render_status_block(inner, ctx):
-    lines = inner.strip("\n").split("\n") if inner and inner.strip() else []
-    present = set()
-    for line in lines:
-        match = STATUS_LINE.match(line)
-        if match:
-            present.add(match.group(1))
-    added = []
-    for key, value in ctx.status.items():
-        if key not in present and key not in ctx.rendered:
-            added.append(f"- [ ] <!-- lc:key={key} --> {one_line(value)}")
-            present.add(key)
-    ctx.to_render = [k for k in ctx.status if k in present and k not in ctx.rendered]
-    if inner is None:
-        if not added:
-            return None
-        lines = [STATUS_HEADING]
-    elif not added:
-        return inner
-    return "\n" + "\n".join(lines + added) + "\n"
-
-
-def render_intro_block(inner, ctx):
+def render_retired_block(inner, ctx):
     return None
 
 
@@ -209,9 +182,9 @@ def on_code_phase(ctx):
 
 
 BLOCKS = (
-    ("intro", INTRO_OPEN, INTRO_CLOSE, render_intro_block, BODY_OPEN, on_code_phase),
+    ("intro", INTRO_OPEN, INTRO_CLOSE, render_retired_block, None, on_code_phase),
     ("body", BODY_OPEN, BODY_CLOSE, render_body_block, None, always),
-    ("status", STATUS_OPEN, STATUS_CLOSE, render_status_block, None, always),
+    ("status", STATUS_OPEN, STATUS_CLOSE, render_retired_block, (BODY_OPEN, BODY_CLOSE), always),
 )
 
 
@@ -281,57 +254,42 @@ def read_description(step):
     return title, body
 
 
-def block_span(body, open_marker, close_marker):
-    start = find_marker(body, open_marker)
+def block_span(body, open_marker, close_marker, search_from=0):
+    start = find_marker(body, open_marker, search_from)
     if start == -1:
-        return None, find_marker(body, close_marker) != -1
+        return None, find_marker(body, close_marker, search_from) != -1
     end = find_marker(body, close_marker, start + len(open_marker))
     if end == -1:
         return None, True
     return (start, end), False
 
 
-def apply_blocks(body, ctx, create_missing=True):
+def apply_blocks(body, ctx):
     skipped = []
-    anchor = None
-    for name, open_marker, close_marker, render, before, enabled in BLOCKS:
+    for name, open_marker, close_marker, render, after, enabled in BLOCKS:
         if not enabled(ctx):
             continue
-        span, broken = block_span(body, open_marker, close_marker)
+        search_from = block_span(body, *after)[0][1] if after else 0
+        span, broken = block_span(body, open_marker, close_marker, search_from)
         if broken:
             skipped.append(name)
-            anchor = None
             continue
-        if span:
-            start, end = span
-            inner = body[start + len(open_marker):end]
-            new_inner = render(inner, ctx)
-            if new_inner is None:
-                stop = end + len(close_marker)
-                if body[stop:stop + 1] == "\n":
-                    stop += 1
-                body = body[:start] + body[stop:]
-                continue
+        if not span:
+            continue
+        start, end = span
+        new_inner = render(body[start + len(open_marker):end], ctx)
+        if new_inner is None:
+            stop = end + len(close_marker)
+            if body[stop:stop + 1] == "\n":
+                stop += 1
+            body = body[:start] + body[stop:]
+        else:
             body = body[:start] + open_marker + new_inner + body[end:]
-            anchor = start + len(open_marker) + len(new_inner) + len(close_marker)
-        elif before is not None:
-            new_inner = render(None, ctx)
-            point = find_marker(body, before)
-            if new_inner is not None and point != -1:
-                body = body[:point] + f"{open_marker}{new_inner}{close_marker}\n" + body[point:]
-        elif create_missing and anchor is not None:
-            new_inner = render(None, ctx)
-            if new_inner is not None:
-                block = f"\n{open_marker}{new_inner}{close_marker}"
-                body = body[:anchor] + block + body[anchor:]
-                anchor += len(block)
     return body, skipped
 
 
 def new_body(item, ctx):
-    base = f"<!-- lc:item={item} -->\n{BODY_OPEN}{render_body_block(None, ctx)}{BODY_CLOSE}"
-    body, _ = apply_blocks(base, ctx)
-    return body
+    return f"<!-- lc:item={item} -->\n{BODY_OPEN}{render_body_block(None, ctx)}{BODY_CLOSE}"
 
 
 def resync_body(body, item, ctx):
@@ -645,14 +603,7 @@ def main():
         None,
     )
 
-    ctx = Context(
-        quote,
-        stage,
-        code,
-        latest_records(step, "review-status"),
-        latest_records(step, "review-status-rendered"),
-        read_description(step) if code else None,
-    )
+    ctx = Context(quote, stage, code, read_description(step) if code else None)
 
     notes = []
     abort_stale_rebase()
@@ -701,13 +652,6 @@ def main():
         run(["lc", "attach", item, "pr", url])
 
     completed, reacted, issues = close_rework_loop(owner, repo, num, item, step)
-    for key in ctx.to_render:
-        attempt(
-            issues,
-            f"recording review-status-rendered {key}",
-            run,
-            ["lc", "attach", item, "review-status-rendered", "--label", key, "rendered"],
-        )
     notes.append(f"PR {url}")
     if completed:
         notes.append(f"posted {completed} completion repl{'y' if completed == 1 else 'ies'}")

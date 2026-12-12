@@ -8,7 +8,6 @@ accepts:
 produces:
   branch: required
   deferred-findings: optional
-  review-status: optional
   pr-outcome: optional
   pr-description: optional
 detail: [outcome, report, out:branch, out:deferred-findings]
@@ -100,7 +99,6 @@ You are an ephemeral implement-features agent in lightcycle. You claim ONE step,
    - **Squash.** Before finishing, squash into a SINGLE commit, as set out in the squash procedure below.
    - **Subject.** Subject: an imperative, concise summary in the repo's own commit-subject convention, read from `WORKSPACE/CLAUDE.md` or the recent history of `BASE_REF`. Do NOT put the spec id in the subject. The commit message describes the change only, for someone browsing this repo's history: no step names, no narration of the item's process, no notes to the pipeline and no follow-ups. Write what changed and why in the repo's own terms; the repo's own domain words are fine.
    - **Push.** Push (an existing PR picks it up on rework).
-   - **Driver checks.** For each Acceptance bullet of the spec, or of the brief where there is no spec, marked `(driver, at review)`, record one status line with `lc attach STEP review-status --label ac-N "<the bullet's first words>: pending driver measurement"`, where N is the bullet's 1-based position in that Acceptance section when it is first recorded (a rework reuses the label already recorded for that bullet, and a bullet added by a spec amendment takes the next unused number) and the value is one line. Write nothing about it in the commit body: open-pr renders these lines into a status block of the PR body, where the driver clears them. Do not claim a result for the bullet and do not leave it unrecorded: the driver measures it at review.
    - **Outcome.** On every pass, read the spec's `## Outcome` section and record it with `lc attach STEP pr-outcome "<the section's text, whitespace collapsed to one line>"`; the PR gate shows it, and it never renders on the PR. When the section starts `none:` or is absent, attach nothing and never write an outcome of your own. Add no outcome to the commit body: it keeps design properties (caching, paging, error mapping) only.
 
 9. Reflect before closing - and aim it at the scenarios you were handed: `lc attach STEP reflection "<text>"`. Were the scenarios complete, unambiguous, faithful to the spec, and actually implementable? What gaps, contradictions, or missing cases surfaced only when you tried to make them green? This is the signal on how well feature-writer did - one or two honest sentences beat a checklist; skip only if truly nothing.

@@ -29,7 +29,7 @@ The `pr-description` output is the title and body of the code PR, written for a 
 - `Known limitations`: only what the reviewer needs to judge the change.
 - No pipeline detail: no driver, gates, specs, briefs, item ids, deferred findings, internal checks or trailers such as `Co-Authored-By`.
 - Use plain language per ISO 24495-1 (relevant, findable, understandable, usable), in Markdown with no hard wrapping.
-- No line of the body is one of the PR's managed-block markers on its own: `<!-- lc:intro -->`, `<!-- lc:body -->`, `<!-- lc:status -->` or their closing forms.
+- No line of the body is a PR managed-block marker on its own, meaning an `<!-- lc:... -->` comment or its closing form.
 - Write it whole each time from `git diff BASE_REF...HEAD`, read after the last commit, so it matches the final change. Never append to an earlier description.
 - Write it to a file made with `mktemp`, outside WORKSPACE (`open-pr` refuses a dirty worktree), then run `lc attach STEP pr-description --file <path> --replace` (a second plain attach on the same step is refused).
 - A coder that squashes still squashes and pushes when a rework changes only the title or description, because `open-pr` replies to a PR request only once the head has moved.
