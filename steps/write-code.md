@@ -134,6 +134,8 @@ The reflection in step 8, the `--note` in step 9 and any `--needs` or `--reason`
 
 **A `ci-failed` rework.** When `inputs.previous` is a `watch-ci` step closed `ci-failed`, its `report` names the failing job and test ids. If the failing test is outside this branch's diff and green when you run it locally on the same sha, closing `done` would only re-trigger the same result: park instead, `lc set STEP --state waiting --needs "<test id>, <local evidence>" --reason "<what happened that led here>"`. A human re-runs the failed job once (`gh run rerun <run-id> --failed`) and closes the parked step `done`, so `poll-ci` and `watch-ci` read the fresh result. If the failing check is in code this branch changes but you cannot reproduce it on your platform, park the same way instead of guessing a fix, with `--needs` naming the platform gap, what you tried and the state of the latest CI run, so the human accepts the result or asks for an investigation on that platform. Otherwise fix the failure like any other rework.
 
+**A re-armed pass: the human's instruction is in the claim's `notes`.** A human at a CI cap gate (`review-ci`) can re-arm this step with an instruction on what to try differently, so read the claim's `notes` on every rework. An instruction from the human there is the request for this pass, alongside `inputs.previous.report`. The `notes` may open with a `from <stage> (<outcome>): ...` copy of the previous report; take that report from `inputs.previous.report`, not from the copy.
+
 @include plain-language
 
 The repo's `CLAUDE.md` (read explicitly at WORKSPACE, per step 2) carries the conventions and the craft skills to use - follow it and the surrounding code. lightcycle imposes no structure of its own; the repo's rules win.
