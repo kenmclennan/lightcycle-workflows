@@ -305,10 +305,16 @@ signals:
   feature-watch-ci          resets            ci-failed
   feature-watch-ci          resets            review-rework
   feature-open-pr           conflicts         ~conflict
+  feature-poll-ci           conflicts         ~conflict
+  feature-watch-ci          conflicts         ~conflict
+  feature-await-merge       conflicts         ~conflict
   feature-resolve-conflict  resolve_attempts  escalate
   review-code               review_rounds     rejected
   review-code               resets            rejected
   code-open-pr              conflicts         ~conflict
+  poll-ci                   conflicts         ~conflict
+  watch-ci                  conflicts         ~conflict
+  code-await-merge          conflicts         ~conflict
   watch-ci                  review_rounds     review-rework
   watch-ci                  resets            ci-failed
   watch-ci                  resets            review-rework
@@ -319,6 +325,9 @@ signals:
   amend-watch-ci            resets            ci-failed
   amend-watch-ci            resets            review-rework
   amend-open-pr             conflicts         ~conflict
+  amend-poll-ci             conflicts         ~conflict
+  amend-watch-ci            conflicts         ~conflict
+  amend-await-merge         conflicts         ~conflict
   amend-resolve-conflict    resolve_attempts  escalate
 
 disposition:

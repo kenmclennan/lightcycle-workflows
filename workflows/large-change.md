@@ -126,6 +126,9 @@ signals:
   review-step       review_rounds     rejected
   review-step       resets            rejected
   build-open-pr     conflicts         ~conflict
+  poll-ci           conflicts         ~conflict
+  watch-ci          conflicts         ~conflict
+  finish-review     conflicts         ~conflict
   watch-ci          review_rounds     review-rework
   watch-ci          resets            ci-failed
   watch-ci          resets            review-rework

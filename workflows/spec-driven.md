@@ -156,6 +156,9 @@ signals:
   review-code           review_rounds     rejected
   review-code           resets            rejected
   code-open-pr          conflicts         ~conflict
+  poll-ci               conflicts         ~conflict
+  watch-ci              conflicts         ~conflict
+  code-await-merge      conflicts         ~conflict
   watch-ci              review_rounds     review-rework
   watch-ci              resets            ci-failed
   watch-ci              resets            review-rework

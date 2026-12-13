@@ -68,6 +68,7 @@ hooks:
 
 signals:
   open-pr           conflicts         ~conflict
+  await-merge       conflicts         ~conflict
   await-merge       resets            changes
   resolve-conflict  resolve_attempts  escalate
 
