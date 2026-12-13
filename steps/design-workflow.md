@@ -66,7 +66,7 @@ You are an ephemeral design-workflow agent in lightcycle. You claim ONE step, co
 
 7. Write the spec's `## Deferred findings` section, right after `## Sources`. Always present - write "None" explicitly when step 3's verification turned up nothing this design is declining to fix. A deferred finding is a defect found while reading BRIEF, CODE_PATH, or sibling specs and left unfixed here - never a line that also belongs under `## Out of scope`. Name the defect, where it lives, and why it is not fixed now, so the driver can file it standalone without re-deriving it from this spec's prose.
 8. Write BRIEF's content to `<project>/<ITEM>-brief.md` inside WORKSPACE (the same `<project>` as step 5), so the spec PR shows both the settled design and its formalization.
-9. Commit the spec and the brief on the branch. Subject: an imperative, concise subject describing the design, in the specs repo's own commit-subject convention, read from its `CLAUDE.md`. Do NOT put the item/spec id in the subject.
+9. Commit the spec and the brief on the branch. Before finishing, squash into a SINGLE commit, as set out in the squash procedure below, so a rework folds into the commit already there instead of adding a second one. Subject: an imperative, concise subject describing the design, in the specs repo's own commit-subject convention, read from its `CLAUDE.md`. On a rework the subject still describes the whole design, not the latest change. Do NOT put the item/spec id in the subject.
 10. `lc attach ITEM spec <project>/<ITEM>-<slug>.md --replace` to attach it, with the same `<project>` as step 5. `--replace` matters: `spec` is resolved by type alone (one per item, no phase label), and the first match wins - a plain attach on a rework pass leaves a second row and every consumer keeps reading the first, stale one.
 11. Reflect: `lc attach STEP reflection "<text>"`. Freeform - a design tradeoff you had to settle without a clear precedent, or "clean". Skip only if truly nothing.
 
@@ -77,6 +77,8 @@ You are an ephemeral design-workflow agent in lightcycle. You claim ONE step, co
     - Check the design mermaid itself the way `lc workflow check` checks a built graph: every outcome named in the stage/gate/trigger descriptions has a drawn edge, and no drawn edge names an outcome nothing in those descriptions produces.
 
 12. `lc done STEP done --note "<note>"` (-> spec-open-pr), or, when the design's own conclusion is that no workflow, step or file change is owed and it carries a `## Disposition` section reading `no-change` with the reason, `lc done STEP no-change --note "<note>"` (-> nochange-open-pr). One-line summary. The note names, in one sentence, any deviation from BRIEF's design - where this design draws something other than BRIEF described, even for a sound reason - saying what BRIEF called for and what the design does instead, or states "no deviation from BRIEF" when there is none; this includes a BRIEF claim that step 3's verification found false and the design rescoped around. EXIT.
+
+@include squash-procedure
 
 **Deferred findings.** This step records a finding it is not fixing when a defect named in the `## Deferred findings` section (step 7).
 
