@@ -12,7 +12,7 @@ workflow-bundle-check: implement-features scope-and-code write-code
 base-ref: amend-writer audit-engine-pin build-workflow check-entries design-workflow feature-writer guidance-writer implement-features resolve-conflict review-code review-conflict review-features review-workflow scope-and-code spec-writer watch-ci write-code build-step finish-audit
 rework-request: spec-writer design-workflow write-code feature-writer implement-features amend-writer build-workflow scope-and-code guidance-writer audit-engine-pin build-step
 static-checks: implement-features scope-and-code write-code
-ci-failed-rework: write-code implement-features feature-writer amend-writer build-workflow scope-and-code audit-engine-pin
+ci-failed-rework: write-code implement-features feature-writer amend-writer build-workflow scope-and-code
 set-work-aside: build-workflow implement-features scope-and-code write-code build-step
 build-ledger: load-plan build-step review-step finish-audit
 specify-read: load-plan build-step review-step finish-audit
