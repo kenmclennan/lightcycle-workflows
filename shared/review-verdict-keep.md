@@ -1,0 +1,1 @@
+The fail comment also lists, one per line as `Keep: <path>`, every file whose change in the PR must survive the rework (a repo-relative path, matched exactly), so a coder who wrongly restores one to the base still parks at the CI poll, which otherwise treats a file restored to the base after a rejection as ordered by it; a pass comment needs no `Keep:` lines.
