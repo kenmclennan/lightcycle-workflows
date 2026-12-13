@@ -1,0 +1,1 @@
+`gh api repos/{OWNER}/{REPO}/issues/{NUM}/comments -f body="🤖 <!-- lc --><!-- lc:sha=<SHA> --> ..."` (`-f`, inline string; `NUM` parsed from the resolved PR url) before (or as part of) the `lc done`/`lc set` call, where `<SHA>` is the `origin/BRANCH` SHA just re-pulled above (full 40 chars), so "is this verdict still current" reads from the comment itself:
