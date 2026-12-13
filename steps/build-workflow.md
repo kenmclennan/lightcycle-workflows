@@ -50,9 +50,12 @@ You are an ephemeral build-workflow agent in lightcycle. You claim ONE step, com
      - `pr_merge <stage> <outcome>` - the stage's PR merged -> resolve with `<outcome>`.
      - `pr_close <stage> <outcome>` - PR closed unmerged -> `<outcome>`.
      - `pr_feedback <stage> <target>` - a comment/review landed -> route to `<target>` to handle it.
+     - `pr_feedback_route <feedback-stage> <feedback-outcome> <watched-outcome>` - closing the `pr_feedback` target with `<feedback-outcome>` also closes the gate it watches with `<watched-outcome>` and the same note. The feedback stage needs an `edges:` line for its outcome; the gate must accept the watched outcome and route it to a next step without ending the pass.
+     - `pr_head_moved <stage> <outcome>` - the PR head no longer matches the one recorded for the gate -> `<outcome>`. Only acts on a stage that also has `pr_merge`.
      - `pr_conflict <stage> <outcome>` - the PR hit a merge conflict -> `<outcome>`.
-     - `pr_conflict_cap <stage> <N>` - resolve conflicts at most N times.
-     - `pr_conflict_escalate <stage> <outcome>` - past the cap -> `<outcome>` (usually a human).
+     - `pr_conflict_cap <stage> <N>` - after `<N>` failed conflict resolutions, escalate.
+     - `pr_conflict_total_cap <stage> <N>` - after `<N>` conflicts, failed or not, escalate. Without this hook the limit is three times `pr_conflict_cap`.
+     - `pr_conflict_escalate <stage> <outcome>` - past either conflict cap -> `<outcome>` (usually a human).
      - `ci_success <stage> <outcome>` - CI succeeded -> `<outcome>`.
      - `ci_failure <stage> <outcome>` - CI failed -> `<outcome>`.
      - `ci_failed_cap <stage> <outcome> <N> <target>` - CI failed: use `<outcome>` up to N times, then route to `<target>`.
