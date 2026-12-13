@@ -8,7 +8,7 @@ on:
     - cron: "0 6 * * *"
 
 env:
-  ENGINE_PIN: 7561108e1f2e62648a1ba5ef3d555305eb9a841e
+  ENGINE_PIN: 6a867749ab5e7fe4d18d913aa17e80d06717fd87
 
 permissions:
   contents: read
