@@ -22,3 +22,4 @@ specs-workspace: design-workflow spec-writer
 amendment-source-review: review-code review-workflow
 worker-checks: spec-writer design-workflow
 rearm-instruction: write-code implement-features feature-writer amend-writer build-workflow scope-and-code audit-engine-pin build-step
+commit-message: build-workflow implement-features scope-and-code write-code
