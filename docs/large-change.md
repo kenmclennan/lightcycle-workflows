@@ -58,6 +58,6 @@ flowchart TD
 | `poll-ci` / `watch-ci` | script / agent | Full CI, once on the finished branch. A failure or a correct review comment goes back to `build-step` as a fix step (each capped, then `review-ci`). |
 | `finish-audit` | agent (opus, high effort) | A fresh audit of the whole branch diff against the spec, plan, domain docs and knowledgebase topics the plan names, and that every pass passed and every guardrail runs in CI. A confirmed defect becomes a fix step; a judgement call is listed for the human. |
 | `finish-review` | human | The driver writes a digest - which requirement each part delivers with its tests, the audit and its judgement calls, the builder's unsettled choices, and two or three areas to read - and files deferred findings. A no goes on the PR as an `@lc` comment and becomes a fix step; on a yes the driver re-checks comments and CI and merges. |
-| `finish-handle-feedback` | agent | Routes a PR comment at `finish-review` back to `build-step`, or answers it. |
+| `finish-handle-feedback` | agent | Routes a PR comment at `finish-review` back to `build-step`, or answers it. A request that contradicts the spec or plan is named as a conflict, so `build-step` closes `stuck` for the human to rule. |
 | `resolve-conflict` / `review-conflict` | agent / human | Handle a PR that hits a merge conflict, escalating to a human past the cap. |
 | `cleanup` | script, terminal | The item is merged and done. |
