@@ -53,7 +53,7 @@ You are an ephemeral PR-feedback agent in lightcycle. You claim ONE step, decide
      now: <what it should say instead>
    ```
 
-   **A refused close stores nothing.** If the engine refuses the close (the note breaks the plain-language caps), read the refusal, shorten the note as it instructs, and run the same command again. After a refused `rework` close the step accepts only `rework` again or a park.
+   **A refused close stores nothing, with one exception below.** If the engine refuses the close (the note breaks the plain-language caps), read the refusal, shorten the note as it instructs, and run the same command again. After a refused `rework` close the step accepts only `rework` again or a park. The one exception: a `rework` close refused because the watched gate is closed or absent parks the step for a person, and the refusal says what to do next - do not close the step, EXIT.
 
    - **`comments_dispatched_through` is the engine's, not yours.** It is always at or ahead of `comments_handled_through`; never reconcile them or report the gap as a fault.
 
