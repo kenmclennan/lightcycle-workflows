@@ -49,7 +49,7 @@ The repo's own tests run with `python3 -m unittest discover -s scripts/tests -t 
 
 - **Tests are stdlib `unittest`.** A named test unit is a `test_*` method on a `unittest.TestCase` subclass under `scripts/tests/` (most extend `harness.ScriptCase`), identified as `module.Class.test_method`, for example `test_cleanup.CleanupTest.test_clean_worktree_prints_done`. Compare test inventories by that name.
 - **No parallelism lever is configured.** `unittest discover` runs the suite serially and the repo sets no worker count, so there is nothing to size from `LC_MAX_AGENTS`.
-- **The suite takes about two minutes.** 117 tests ran in 109s with the machine under load from the pool.
+- **Run the suite with a 600000 ms Bash timeout.** Its run time varies with the pool's load and can pass the Bash tool's 120s default.
 
 ## Engine pin
 
