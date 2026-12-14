@@ -25,3 +25,4 @@ rearm-instruction: write-code implement-features feature-writer amend-writer bui
 commit-message: build-workflow implement-features scope-and-code write-code
 review-verdict: review-code review-features review-workflow
 review-verdict-keep: review-code review-features review-workflow
+stack-gate-risks: implement-features scope-and-code write-code
