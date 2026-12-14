@@ -120,7 +120,7 @@ hooks:
   review_rounds_cap     watch-ci                review-rework  review-ci
   review_rounds_cap     review-step             rejected       stuck-review
   review_rounds_cap     finish-audit            defects        stuck-review
-  mention_token         finish-review           @lc
+  mention_token         finish-review           /lc
 
 signals:
   review-step       review_rounds     rejected
