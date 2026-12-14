@@ -105,7 +105,8 @@ import json, os, sys
 stub = os.environ["STUB_DIR"]
 args = sys.argv[1:]
 if args[0] == "show":
-    print(open(stub + "/lc-show.json").read())
+    own = stub + "/lc-show-" + args[1] + ".json"
+    print(open(own if os.path.exists(own) else stub + "/lc-show.json").read())
 elif args[0] == "attach":
     with open(stub + "/lc-calls.jsonl", "a") as log:
         log.write(json.dumps(args) + "\\n")

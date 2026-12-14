@@ -466,6 +466,34 @@ def attempt(issues, label, call, *args):
         return None
 
 
+def split_by_delivery(eligible, step):
+    requests = [
+        entry
+        for entry in (step.get("inputs") or {}).get("item", [])
+        if entry.get("name") == "feedback-request"
+    ]
+    outcomes = {}
+
+    def outcome(step_id):
+        if step_id not in outcomes:
+            outcomes[step_id] = json.loads(run(["lc", "show", step_id]).stdout).get("outcome")
+        return outcomes[step_id]
+
+    delivered, undelivered = [], []
+    for key, kind, cid in eligible:
+        holders = [
+            version.get("step")
+            for entry in requests
+            if entry.get("label") == key
+            for version in (entry, *(entry.get("history") or []))
+        ]
+        if any(outcome(holder) == "rework" for holder in holders if holder):
+            delivered.append((key, kind, cid))
+        else:
+            undelivered.append(key)
+    return delivered, undelivered
+
+
 def close_rework_loop(owner, repo, num, item, step):
     base = f"repos/{owner}/{repo}"
     decisions = latest_records(step, "feedback-decision")
@@ -485,7 +513,10 @@ def close_rework_loop(owner, repo, num, item, step):
             continue
         eligible.append((key, kind, int(cid)))
     done, reacted, issues = 0, 0, []
+    eligible, undelivered = split_by_delivery(eligible, step)
     if not eligible:
+        if undelivered:
+            issues.append(undelivered_note(undelivered))
         return done, reacted, issues
     lists = {}
 
@@ -537,7 +568,13 @@ def close_rework_loop(owner, repo, num, item, step):
             reacted += 1
         run(["lc", "attach", item, "feedback-completed", "--label", key, sha])
         done += 1
+    if undelivered:
+        issues.append(undelivered_note(undelivered))
     return done, reacted, issues
+
+
+def undelivered_note(keys):
+    return f"no completion reply for {', '.join(keys)}: no feedback step delivered the request"
 
 
 def refuse_merge_commits(base):
