@@ -73,6 +73,6 @@ flowchart TD
 | `review-features` | agent | Reviews the scenarios against the spec - coverage, depth, faithfulness, `@wip` tags - and primes the human gate; bounces back to `feature-writer` on gaps. |
 | `feature-await-merge` | human | Reviews and merges the scenarios (the second gate) - behaviour agreed before code. |
 | `implement-features` | agent | Implements to the spec _and_ makes every scenario pass; may only remove `@wip`, never edit a scenario (a wrong scenario is never patched by the coder: with a human's authorization on the code PR it routes `scenario-conflict` to `amend-writer`, otherwise it blocks for a human). |
-| `amend-writer` | agent | Entered by `implement-features`'s `scenario-conflict` edge, only when a human authorized the fix on the code PR's comment thread. Rewrites the named scenario(s) on their own PR. |
+| `amend-writer` | agent | Entered by `implement-features`'s `scenario-conflict` edge, only when a trusted author authorized the fix on the code PR's comment thread. Rewrites the named scenario(s) on their own PR. |
 | `amend-open-pr` -> `amend-watch-ci` -> `amend-await-merge` | script / agent / human | The amend phase's own PR, CI watch and human gate (a fourth PR). Merging it (`scenario-merged`) hands back to `implement-features`, which picks up the amended scenarios on its next rebase. |
 | `code-open-pr` -> `cleanup` | script / human | Same as spec-driven: one code PR per item, then CI, review and human merge. |
