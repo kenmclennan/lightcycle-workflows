@@ -296,6 +296,56 @@ class OpenPrTest(ScriptCase):
         self.assertEqual(sh("git", "status", "--porcelain", cwd=self.work).stdout, "")
         self.assertFalse([c for c in self.gh_calls() if c["method"] == "POST"])
 
+    def test_closing_keyword_before_each_reference_form_is_refused(self):
+        self.feature_branch()
+        for words in (
+            "Fixes #12",
+            "closes o/r#12",
+            "resolves https://github.com/o/r/issues/12",
+            "Close: #12",
+            "CLOSED #12",
+            "fix #12",
+            "Fixed: o/r#12",
+            "resolve #12",
+            "rEsOlVeD #12",
+        ):
+            with self.subTest(words=words):
+                self.commit("feature.txt", f"{words}\n", f"feat(x): change\n\n{words}.")
+                sha = sh("git", "rev-parse", "HEAD", cwd=self.work).stdout.strip()
+
+                result = self.run_script("open-pr.py")
+
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn(f"{sha} has {words!r}", result.stderr)
+                self.assertIn("Addresses owner/repo#N", result.stderr)
+                sh("git", "reset", "--hard", "HEAD~1", cwd=self.work)
+        self.assertEqual(self.gh_calls(), [])
+        self.assertEqual(sh("git", "ls-remote", "--heads", "origin", "feat/x", cwd=self.work).stdout, "")
+
+    def test_closing_keyword_in_an_earlier_commit_of_the_branch_is_refused(self):
+        self.feature_branch()
+        self.commit("a.txt", "a\n", "fix: #7 stop the crash")
+        earlier = sh("git", "rev-parse", "HEAD", cwd=self.work).stdout.strip()
+        self.commit("b.txt", "b\n", "chore: tidy")
+
+        result = self.run_script("open-pr.py")
+
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn(f"{earlier} has 'fix: #7'", result.stderr)
+
+    def test_keyword_without_a_reference_and_reference_without_a_keyword_pass(self):
+        self.feature_branch()
+        self.commit(
+            "a.txt",
+            "a\n",
+            "fix(parser): fixes the parser\n\nAddresses o/r#12. A prefix #3 stays, as does resolve the #tag.",
+        )
+
+        result = self.run_script("open-pr.py")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["outcome"], "done")
+
     def test_single_commit_repeating_a_base_subject_is_refused(self):
         self.commit("main.txt", "main\n", "feat(y): earlier merged change\n\nold body")
         sh("git", "push", "origin", "main", cwd=self.work)
