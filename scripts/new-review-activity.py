@@ -54,6 +54,8 @@ def rows(report):
             found.append((row["step"], str(row.get("closed_at", ""))[:10]))
         for row in stage.get("escape_rows", []):
             found.append((escape_key(row), str(row.get("at", ""))[:10]))
+    for row in report.get("unattributed_verdicts", []):
+        found.append((row["step"], str(row.get("closed_at", ""))[:10]))
     for row in report.get("unattributed_escapes", []):
         found.append((escape_key(row), str(row.get("at", ""))[:10]))
     return found
