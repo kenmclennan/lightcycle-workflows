@@ -677,14 +677,31 @@ class CompletionRepliesTest(ScriptCase):
             comment["in_reply_to_id"] = reply_to
         return comment
 
-    def seed(self, records, **lists):
+    def request(self, key, step, *older):
+        record = {"name": "feedback-request", "label": key, "value": "do it"}
+        history = [{**record, "step": earlier} for earlier in older]
+        return {**record, "step": step, "history": history}
+
+    def feedback_step(self, step_id, outcome):
+        (self.stub / f"lc-show-{step_id}.json").write_text(json.dumps({"outcome": outcome}))
+
+    def delivered(self, records):
+        self.feedback_step("LC-1.2", "rework")
+        return [
+            self.request(record["label"], "LC-1.2")
+            for record in records
+            if record["name"] == "feedback-decision" and json.loads(record["value"])["decision"] == "rework"
+        ]
+
+    def seed(self, records, deliver=True, **lists):
         self.feature_branch()
         self.assertEqual(self.run_script("open-pr.py").returncode, 0)
         state = self.read_gh_state()
         state.update(lists)
         self.gh_state = state
         self.write_gh_state()
-        self.lc_show["inputs"]["item"] = records + [description_record()]
+        requests = self.delivered(records) if deliver else []
+        self.lc_show["inputs"]["item"] = records + requests + [description_record()]
         self.lc_show["runs"][0]["pr"] = "https://github.com/o/r/pull/1"
         self.write_lc_show()
         (self.stub / "gh-calls.jsonl").unlink()
@@ -735,6 +752,107 @@ class CompletionRepliesTest(ScriptCase):
         reactions = [c for c in self.gh_calls() if c["path"].endswith("/reactions")]
         self.assertEqual(len(reactions), 1)
         self.assertTrue(reactions[0]["path"].endswith("/pulls/comments/21/reactions"))
+
+    def note(self, result):
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = json.loads(result.stdout)
+        self.assertEqual(output["outcome"], "done")
+        return output["note"]
+
+    def test_only_a_delivered_request_is_completed(self):
+        self.feedback_step("LC-1.5", "rework")
+        self.feedback_step("LC-1.6", "done")
+        self.feedback_step("LC-1.7", None)
+        self.seed(
+            [
+                self.decision("mention:11", "b" * 40),
+                self.decision("mention:12", "b" * 40),
+                self.decision("mention:13", "b" * 40),
+                self.decision("inline:21", "b" * 40, path="feature.txt"),
+                self.request("mention:11", "LC-1.5"),
+                self.request("mention:12", "LC-1.6"),
+                self.request("mention:13", "LC-1.7"),
+            ],
+            deliver=False,
+            issue_comments=[],
+            review_comments=[self.inline(21)],
+            reviews=[],
+            review_threads=[{"id": "T-21", "comments": [21]}],
+        )
+
+        note = self.note(self.run_script("open-pr.py"))
+
+        self.assertEqual([c[4] for c in self.completions()], ["mention:11"])
+        self.assertEqual(self.replies(), [])
+        self.assertFalse([c for c in self.gh_calls() if "resolveReviewThread" in c["fields"].get("query", "")])
+        reactions = [c["path"] for c in self.gh_calls() if c["path"].endswith("/reactions")]
+        self.assertEqual(len(reactions), 1)
+        self.assertTrue(reactions[0].endswith("/issues/comments/11/reactions"))
+        self.assertTrue(
+            note.endswith("no completion reply for mention:12, mention:13, inline:21: no feedback step delivered the request"),
+            note,
+        )
+
+    def test_a_delivery_by_any_version_of_the_request_counts(self):
+        self.feedback_step("LC-1.5", "done")
+        self.feedback_step("LC-1.6", "rework")
+        self.feedback_step("LC-1.7", None)
+        self.seed(
+            [
+                self.decision("mention:15", "b" * 40),
+                self.decision("mention:14", "b" * 40),
+                self.request("mention:15", "LC-1.6", "LC-1.5"),
+                self.request("mention:14", "LC-1.7", "LC-1.6"),
+            ],
+            deliver=False,
+            issue_comments=[],
+            review_comments=[],
+            reviews=[],
+        )
+
+        note = self.note(self.run_script("open-pr.py"))
+
+        self.assertEqual([c[4] for c in self.completions()], ["mention:15", "mention:14"])
+        self.assertNotIn("no completion reply", note)
+
+    def test_nothing_delivered_posts_nothing_and_names_the_keys(self):
+        self.feedback_step("LC-1.6", "done")
+        self.seed(
+            [
+                self.decision("mention:12", "b" * 40),
+                self.decision("inline:21", "b" * 40, path="feature.txt"),
+                self.request("mention:12", "LC-1.6"),
+            ],
+            deliver=False,
+            issue_comments=[],
+            review_comments=[self.inline(21)],
+            reviews=[],
+        )
+
+        note = self.note(self.run_script("open-pr.py"))
+
+        self.assertEqual([c for c in self.gh_calls() if c["method"] == "POST"], [])
+        self.assertEqual(self.lc_calls(), [])
+        self.assertIn("no completion reply for mention:12, inline:21: no feedback step delivered the request", note)
+
+    def test_a_skipped_request_completes_once_its_step_closes_rework(self):
+        self.feedback_step("LC-1.7", None)
+        self.seed(
+            [self.decision("mention:13", "b" * 40), self.request("mention:13", "LC-1.7")],
+            deliver=False,
+            issue_comments=[],
+            review_comments=[],
+            reviews=[],
+        )
+
+        self.note(self.run_script("open-pr.py"))
+
+        self.assertEqual(self.completions(), [])
+
+        self.feedback_step("LC-1.7", "rework")
+        self.note(self.run_script("open-pr.py"))
+
+        self.assertEqual([c[4] for c in self.completions()], ["mention:13"])
 
     def test_completion_reply_opens_with_the_robot_emoji(self):
         self.seed(
@@ -832,10 +950,8 @@ class CompletionRepliesTest(ScriptCase):
         )
         self.gh_state = state
         self.write_gh_state()
-        self.lc_show["inputs"]["item"] = [
-            self.decision("inline:71", "b" * 40, path="feature.txt"),
-            description_record(),
-        ]
+        records = [self.decision("inline:71", "b" * 40, path="feature.txt")]
+        self.lc_show["inputs"]["item"] = records + self.delivered(records) + [description_record()]
         self.write_lc_show()
         (self.stub / "gh-calls.jsonl").unlink()
 
@@ -905,7 +1021,8 @@ class CompletionRepliesTest(ScriptCase):
 
     def test_decision_without_a_new_push_is_not_completed(self):
         self.seed([self.decision("mention:71", "x")], issue_comments=[], review_comments=[], reviews=[])
-        self.lc_show["inputs"]["item"] = [self.decision("mention:71", self.head()), description_record()]
+        records = [self.decision("mention:71", self.head())]
+        self.lc_show["inputs"]["item"] = records + self.delivered(records) + [description_record()]
         self.write_lc_show()
 
         result = self.run_script("open-pr.py")
@@ -1037,10 +1154,8 @@ class CompletionRepliesTest(ScriptCase):
         )
         self.gh_state = state
         self.write_gh_state()
-        self.lc_show["inputs"]["item"] = [
-            self.decision("inline:1287", before, path="feature.txt"),
-            description_record(),
-        ]
+        records = [self.decision("inline:1287", before, path="feature.txt")]
+        self.lc_show["inputs"]["item"] = records + self.delivered(records) + [description_record()]
         self.lc_show["runs"][0]["pr"] = "https://github.com/o/r/pull/1"
         self.write_lc_show()
         (self.stub / "gh-calls.jsonl").unlink()
