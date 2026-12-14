@@ -346,6 +346,47 @@ class OpenPrTest(ScriptCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["outcome"], "done")
 
+    def assert_refused_with_nothing_written(self, where, words):
+        result = self.run_script("open-pr.py")
+
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertEqual(result.stdout, "")
+        self.assertIn(f"{where} has {words!r}", result.stderr)
+        self.assertIn("Addresses owner/repo#N", result.stderr)
+        self.assertEqual(self.gh_calls(), [])
+        self.assertEqual(sh("git", "ls-remote", "--heads", "origin", "feat/x", cwd=self.work).stdout, "")
+
+    def test_closing_keyword_in_the_description_title_is_refused(self):
+        self.feature_branch()
+        self.set_item(description_record(title="fix: Fixes #12 in exports"))
+
+        self.assert_refused_with_nothing_written("title", "Fixes #12")
+
+    def test_closing_keyword_in_the_description_body_is_refused(self):
+        self.feature_branch()
+        self.set_item(description_record(body="## Why\n\nThis closes o/r#12."))
+
+        self.assert_refused_with_nothing_written("body", "closes o/r#12")
+
+    def test_closing_keyword_in_a_spec_phase_closing_note_is_refused(self):
+        self.set_phase("spec")
+        self.lc_show["inputs"]["previous"]["report"] = "Resolves #12 as agreed."
+        self.write_lc_show()
+        self.feature_branch()
+
+        self.assert_refused_with_nothing_written("closing note", "Resolves #12")
+
+    def test_description_naming_an_issue_without_closing_it_opens_the_pr(self):
+        self.feature_branch()
+        self.set_item(
+            description_record("fix(parser): fixes the parser", "## Why\n\nAddresses o/r#12.")
+        )
+
+        result = self.run_script("open-pr.py")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.read_gh_state()["pulls"][0]["title"], "fix(parser): fixes the parser")
+
     def test_single_commit_repeating_a_base_subject_is_refused(self):
         self.commit("main.txt", "main\n", "feat(y): earlier merged change\n\nold body")
         sh("git", "push", "origin", "main", cwd=self.work)

@@ -586,6 +586,26 @@ def refuse_closing_keywords(base):
         )
 
 
+def refuse_closing_text(ctx):
+    if ctx.description:
+        title, body = ctx.description
+        places = (("title", title), ("body", f"{body}\n\n{ctx.tickets}"))
+        recovery = f" in a new pr-description: {DESCRIPTION_RECOVERY}"
+    else:
+        places = (("closing note", ctx.quote),)
+        recovery = ", then re-run."
+    found = [
+        f"{where} has {one_line(m.group(0))!r}"
+        for where, text in places
+        for m in CLOSING_REFERENCE.finditer(text)
+    ]
+    if found:
+        raise Fail(
+            "the PR text holds a GitHub closing keyword, which would close the issue on merge: "
+            f"{'; '.join(found)}. Reword each as `Addresses owner/repo#N`{recovery}"
+        )
+
+
 def rebase_onto_base(valid_outcomes):
     git("fetch", "origin")
     base = base_ref()
@@ -656,6 +676,7 @@ def main():
 
     if code:
         ctx.tickets = ticket_lines(step, owner, repo, notes)
+    refuse_closing_text(ctx)
 
     existing = find_pr(owner, repo, branch)
     if existing:
