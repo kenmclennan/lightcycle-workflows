@@ -7,13 +7,13 @@ when-to-use: a change small and low-risk enough that a written spec and an agent
 
 One item, one id, one phase, one PR. `scope-and-code` reads the brief straight off the item's own
 description - no spec artifact, no spec PR - decides the approach, and writes the code. `done` when
-the change is built; `too-big` when the brief turns out to need more than a single-PR, no-spec lane
-can carry, which lands in the human's inbox at `review-scope` rather than being decided by the
+the change is built; `too-big` when the change needs a design decision the brief does not settle,
+which lands in the human's inbox at `review-scope` rather than being decided by the
 agent. From there it is the same generic PR/CI machinery every other bundle here already has: open
 a PR, watch CI, human reviews and merges, cleanup closes the item. `scope-and-code` is the only
 stage that carries this pipeline's own subject matter; everything after it is unmodified reuse.
 There is no agent code-review stage between `watch-ci` and `await-merge`: the changes this lane is
-for are small enough to review at the PR gate itself, and `too-big` keeps them that way.
+for are small enough to review at the PR gate itself.
 
 entry: scope-and-code
 
