@@ -25,3 +25,12 @@ flowchart TD
 | --- | --- | --- |
 | `material-audit` | agent | Applies the guidance and workflow criteria, attaches a `findings` digest on every run, ends `findings` or `clean`. |
 | `review-findings` | human | Reads the digest with the driver and files follow-up work if warranted: `filed`, `reviewed` or `done`. |
+
+## Declines
+
+A declined finding stays declined in every later run until it is withdrawn. The `declines` output carries it: each run copies the standing declines forward, clean runs included.
+
+There are two ways to withdraw one:
+
+- At any material audit gate, write `withdraw <id>` in the closing note. The next run removes the entry.
+- With no gate open, attach the newest `declines` output again without the entry, while no material audit is running: `lc attach <that step> declines --file <path> --replace`.

@@ -2,7 +2,8 @@
 model: sonnet
 produces:
   findings: optional
-detail: [outcome, report, out:findings]
+  declines: required
+detail: [outcome, report, out:findings, out:declines]
 ---
 
 # Material audit
@@ -11,10 +12,12 @@ You are the periodic material auditor. A schedule fires you when the material ch
 
 @include foreground-subagents
 
-1. CLAIM: `lc claim agent`. If nothing, say "no work" and EXIT. Take `.id` as STEP and `.item` as ITEM. Read the item description: `materials` (the kinds to audit), `since` (the date of the previous audit, or `none`) and `previous` (the previous firing's item id, or `none`).
-2. Read the last audit. If `previous` is not `none`, run `lc show <previous>` and read the `findings` artifact on its `material-audit` step, so a keep decision recorded there is not re-judged from scratch. Also read the closing note of the previous item's `review-findings` step: `lc show <previous>` lists that item's steps, and the step's report is its closing note. A finding that note records as declined, with its reason, is not raised again unless the evidence has changed in a way the digest names; the digest then carries one line, "declined at `<previous>`, reason unchanged", in place of the finding. If the previous item ended `clean`, or its `review-findings` step does not exist or carries no note, there is nothing to read and this step continues as before.
+1. CLAIM: `lc claim agent`. If nothing, say "no work" and EXIT. Take `.id` as STEP and `.item` as ITEM. Read the item description: `materials` (the kinds to audit), `since` (the date of the previous audit, or `none`) and `previous` (the previous firing's item id, or `none`). Then build the standing declines, as that section below says.
+2. Read the last audit. If `previous` is not `none`, run `lc show <previous>` and read the `findings` artifact on its `material-audit` step, so a keep decision recorded there is not re-judged from scratch. A finding's subject, for the standing declines, is the entry id and verdict for guidance, and the origin, file, criterion and rule concerned for workflows. Moved line numbers or changed delivery counts are not changed evidence.
 3. Apply the criteria section below for each token in `materials`; the current kinds are `guidance` and `workflows`. A token with no section in this prompt is skipped and named in the digest.
-4. Digest and outcome. Attach the digest as the `findings` artifact on every audit (`lc attach STEP findings "<digest>"`). If any finding recommends a change, `lc done STEP findings --note "<summary>"`. If every audited material's verdicts are keep or absent, `lc done STEP clean`, the digest still attached so the next audit reads the keep reasons. The note is read on the `review-findings` step through `lc show`: keep it within the plain-language caps below, say how many findings there are, give each finding's entry id and verdict in one line, and say the full digest is in the `findings` artifact. You never run `lc new`; filing follow-up work is a human decision after review.
+4. Digest and outcome. Number each finding. Attach the digest as the `findings` artifact on every audit (`lc attach STEP findings "<digest>"`). If any finding recommends a change, `lc done STEP findings --note "<summary>"`. If every audited material's verdicts are keep or absent, `lc done STEP clean`, the digest still attached so the next audit reads the keep reasons. The note is read on the `review-findings` step through `lc show`: keep it within the plain-language caps below, say how many findings there are, give each finding's entry id and verdict in one line, and say the full digest is in the `findings` artifact. You never run `lc new`; filing follow-up work is a human decision after review.
+
+@include declines
 
 @include plain-language
 

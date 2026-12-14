@@ -27,9 +27,18 @@ flowchart TD
 
 | Step | Who | Does |
 | --- | --- | --- |
-| `analyse-yield` | agent | Reads the window, judges every finding and escape, computes the figures, attaches `metrics` and `replay-set` every run, and ends `findings` (with a digest and proposals) or `clean`. |
+| `analyse-yield` | agent | Reads the window, judges every finding and escape, computes the figures, attaches `declines`, `metrics` and `replay-set` every run, and ends `findings` (with a digest and proposals) or `clean`. |
 | `review-findings` | human | Reads the digest with the driver and files follow-up work if warranted: `filed`, `reviewed` or `done`. |
 
 ## State between runs
 
-The `metrics` and `replay-set` artifacts on each closed item are the only state. The next run finds them through the `previous:` line the guard writes into the item description.
+The `declines`, `metrics` and `replay-set` artifacts on each item are the only state. The next run finds them through the `previous:` line the guard writes into the item description, which names the latest earlier firing in any state.
+
+## Declines
+
+A declined finding stays declined in every later run until it is withdrawn. The `declines` output carries it: each run copies the standing declines forward, clean runs included.
+
+There are two ways to withdraw one:
+
+- At any review-yield gate, write `withdraw <id>` in the closing note. The next run removes the entry.
+- With no gate open, attach the newest `declines` output again without the entry, while no review-yield analysis is running: `lc attach <that step> declines --file <path> --replace`.

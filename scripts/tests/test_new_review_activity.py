@@ -119,6 +119,23 @@ class NewReviewActivityTest(ScriptCase):
         self.assertIn("already-counted: LC-1.4", out["description"])
         self.assertIn("previous: LC-77", out["description"])
 
+    def test_previous_names_the_latest_firing_even_when_unfinished(self):
+        search = (
+            "AUD-9   done   audit  Review yield - 2026-10-12  [title] Review yield\n"
+            "AUD-12   running   audit  Review yield - 2026-10-19  [title] Review yield\n"
+        )
+
+        out = json.loads(self.guard(report(verdicts=[("LC-2.4", TODAY)]), search=search).stdout)
+
+        self.assertIn("previous: AUD-12", out["description"])
+
+    def test_previous_ignores_a_title_without_a_date(self):
+        search = "LC-80   backlogged   proj  Review yield - follow up  [title] Review yield\n"
+
+        out = json.loads(self.guard(report(verdicts=[("LC-2.4", TODAY)]), search=search).stdout)
+
+        self.assertIn("previous: none", out["description"])
+
     def test_post_merge_escape_counts_as_new(self):
         state = json.dumps({"through": THROUGH, "boundary": []})
         escape = {"kind": "post-merge", "item": "LC-5", "linked_item": "LC-3", "at": TODAY}
