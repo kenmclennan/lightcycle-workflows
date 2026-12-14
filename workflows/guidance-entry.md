@@ -75,3 +75,5 @@ signals:
 disposition:
   merged     completed
   abandoned  abandoned
+  done       completed
+  rework     completed
