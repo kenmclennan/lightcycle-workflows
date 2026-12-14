@@ -26,7 +26,7 @@ elif args[0] == "search":
 """ % {"python": sys.executable}
 
 
-def report(verdicts=(), escapes=(), unattributed=()):
+def report(verdicts=(), escapes=(), unattributed=(), unattributed_verdicts=()):
     return {
         "since": THROUGH,
         "stages": [
@@ -38,6 +38,7 @@ def report(verdicts=(), escapes=(), unattributed=()):
             }
         ],
         "unattributed_escapes": list(unattributed),
+        "unattributed_verdicts": [{"step": step, "item": "LC-1", "closed_at": at} for step, at in unattributed_verdicts],
         "undeclared_steps": 0,
     }
 
@@ -126,6 +127,18 @@ class NewReviewActivityTest(ScriptCase):
 
         self.assertEqual(out["outcome"], "pass")
         self.assertEqual(json.loads(out["state"])["boundary"], ["LC-5|LC-3"])
+
+    def test_unattributed_verdict_on_the_boundary_day_is_counted_once(self):
+        state = json.dumps({"through": THROUGH, "boundary": []})
+
+        first = json.loads(self.guard(report(unattributed_verdicts=[("LC-6.4", TODAY)]), last_state=state).stdout)
+        again = json.loads(
+            self.guard(report(unattributed_verdicts=[("LC-6.4", TODAY)]), last_state=first["state"]).stdout
+        )
+
+        self.assertEqual(first["outcome"], "pass")
+        self.assertEqual(json.loads(first["state"])["boundary"], ["LC-6.4"])
+        self.assertEqual(again["outcome"], "fail")
 
     def test_no_rows_fails(self):
         out = json.loads(self.guard(report()).stdout)
