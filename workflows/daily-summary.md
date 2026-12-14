@@ -21,3 +21,7 @@ display:
 edges:
   daily-summary  done
   daily-summary  abandoned
+
+disposition:
+  done       completed
+  abandoned  abandoned

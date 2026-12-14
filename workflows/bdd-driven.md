@@ -334,3 +334,6 @@ disposition:
   merged            completed
   abandoned         abandoned
   no-change-merged  completed
+  done              completed
+  reviewed          completed
+  rework            completed

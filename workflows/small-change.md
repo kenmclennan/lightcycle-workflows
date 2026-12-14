@@ -115,3 +115,7 @@ signals:
 disposition:
   merged     completed
   abandoned  abandoned
+  confirmed  completed
+  done       completed
+  reviewed   completed
+  rework     completed

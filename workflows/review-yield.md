@@ -27,3 +27,9 @@ edges:
   review-findings  done
   review-findings  filed
   review-findings  reviewed
+
+disposition:
+  clean     completed
+  done      completed
+  filed     completed
+  reviewed  completed

@@ -123,3 +123,6 @@ disposition:
   clean      completed
   merged     completed
   abandoned  abandoned
+  done       completed
+  reviewed   completed
+  rework     completed
