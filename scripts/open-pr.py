@@ -22,6 +22,11 @@ DESCRIPTION_RECOVERY = (
     "then set this step ready"
 )
 ROBOT = "\U0001F916"
+CLOSING_REFERENCE = re.compile(
+    r"\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)(?::\s*|\s+)"
+    r"(?:(?:[\w.-]+/[\w.-]+)?#\d+|https?://github\.com/[\w.-]+/[\w.-]+/issues/\d+)(?!\w)",
+    re.IGNORECASE,
+)
 
 
 class Fail(Exception):
@@ -568,6 +573,19 @@ def refuse_base_subject_repeat(base):
         )
 
 
+def refuse_closing_keywords(base):
+    found = []
+    for record in git("log", "-z", "--format=%H%n%B", f"{base}..HEAD").split("\0"):
+        sha, _, message = record.partition("\n")
+        found += [f"{sha} has {one_line(m.group(0))!r}" for m in CLOSING_REFERENCE.finditer(message)]
+    if found:
+        raise Fail(
+            f"commit message(s) ahead of {base} hold a GitHub closing keyword, which would close "
+            f"the issue on merge: {'; '.join(found)}. Reword each as `Addresses owner/repo#N`, "
+            "then re-run."
+        )
+
+
 def rebase_onto_base(valid_outcomes):
     git("fetch", "origin")
     base = base_ref()
@@ -632,7 +650,9 @@ def main():
             f"the worktree has uncommitted changes in {paths}; commit or discard them, then re-run"
         )
 
-    refuse_base_subject_repeat(base_ref())
+    base = base_ref()
+    refuse_base_subject_repeat(base)
+    refuse_closing_keywords(base)
 
     if code:
         ctx.tickets = ticket_lines(step, owner, repo, notes)
