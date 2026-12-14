@@ -24,7 +24,7 @@ DESCRIPTION_RECOVERY = (
 ROBOT = "\U0001F916"
 CLOSING_REFERENCE = re.compile(
     r"\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)(?::\s*|\s+)"
-    r"(?:(?:[\w.-]+/[\w.-]+)?#\d+|https?://github\.com/[\w.-]+/[\w.-]+/issues/\d+)(?!\w)",
+    r"(?P<reference>(?:[\w.-]+/[\w.-]+)?#\d+|https?://github\.com/[\w.-]+/[\w.-]+/issues/\d+)(?!\w)",
     re.IGNORECASE,
 )
 
@@ -144,6 +144,7 @@ def sync_to_remote(branch):
 def quote_block(quote, stage):
     if not quote:
         return ""
+    quote = CLOSING_REFERENCE.sub(r"Addresses \g<reference>", quote)
     return f"\n\n## Closing note from {stage}\n\n{quote}"
 
 
@@ -624,13 +625,10 @@ def refuse_closing_keywords(base):
 
 
 def refuse_closing_text(ctx):
-    if ctx.description:
-        title, body = ctx.description
-        places = (("title", title), ("body", f"{body}\n\n{ctx.tickets}"))
-        recovery = f" in a new pr-description: {DESCRIPTION_RECOVERY}"
-    else:
-        places = (("closing note", ctx.quote),)
-        recovery = ", then re-run."
+    if not ctx.description:
+        return
+    title, body = ctx.description
+    places = (("title", title), ("body", f"{body}\n\n{ctx.tickets}"))
     found = [
         f"{where} has {one_line(m.group(0))!r}"
         for where, text in places
@@ -639,7 +637,8 @@ def refuse_closing_text(ctx):
     if found:
         raise Fail(
             "the PR text holds a GitHub closing keyword, which would close the issue on merge: "
-            f"{'; '.join(found)}. Reword each as `Addresses owner/repo#N`{recovery}"
+            f"{'; '.join(found)}. Reword each as `Addresses owner/repo#N` in a new pr-description: "
+            f"{DESCRIPTION_RECOVERY}"
         )
 
 

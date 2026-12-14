@@ -368,13 +368,31 @@ class OpenPrTest(ScriptCase):
 
         self.assert_refused_with_nothing_written("body", "closes o/r#12")
 
-    def test_closing_keyword_in_a_spec_phase_closing_note_is_refused(self):
+    def test_closing_keyword_in_a_spec_phase_closing_note_is_quoted_as_addresses(self):
         self.set_phase("spec")
-        self.lc_show["inputs"]["previous"]["report"] = "Resolves #12 as agreed."
+        self.lc_show["inputs"]["previous"]["report"] = (
+            "Resolves #12 as agreed. Close: o/r#13, and fixed https://github.com/o/r/issues/14."
+        )
         self.write_lc_show()
         self.feature_branch()
 
-        self.assert_refused_with_nothing_written("closing note", "Resolves #12")
+        result = self.run_script("open-pr.py")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["outcome"], "done")
+        self.assertIn(
+            "## Closing note from write-code\n\nAddresses #12 as agreed. Addresses o/r#13, and "
+            "Addresses https://github.com/o/r/issues/14.",
+            self.read_gh_state()["pulls"][0]["body"],
+        )
+
+    def test_closing_keyword_in_the_description_is_refused_when_the_note_holds_one_too(self):
+        self.set_phase("change")
+        self.lc_show["inputs"]["previous"]["report"] = "Resolves #13 as agreed."
+        self.feature_branch()
+        self.set_item(description_record(body="## Why\n\nThis fixes #12."))
+
+        self.assert_refused_with_nothing_written("body", "fixes #12")
 
     def test_description_naming_an_issue_without_closing_it_opens_the_pr(self):
         self.feature_branch()
