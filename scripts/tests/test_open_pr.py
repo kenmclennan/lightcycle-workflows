@@ -963,7 +963,7 @@ class CompletionRepliesTest(ScriptCase):
     def test_top_level_request_gets_a_reaction_and_no_reply(self):
         self.seed(
             [self.decision("mention:31", "b" * 40)],
-            issue_comments=[{"id": 31, "user": {"login": "operator"}, "body": "@lc do it"}],
+            issue_comments=[{"id": 31, "user": {"login": "operator"}, "body": "/lc do it"}],
             review_comments=[],
             reviews=[],
         )

@@ -146,9 +146,9 @@ hooks:
   ci_failure            poll-ci               failed
   ci_failed_cap         watch-ci              ci-failed      3  review-ci
   review_rounds_cap     watch-ci              review-rework  review-ci
-  mention_token         spec-await-merge      @lc
-  mention_token         nochange-await-merge  @lc
-  mention_token         code-await-merge      @lc
+  mention_token         spec-await-merge      /lc
+  mention_token         nochange-await-merge  /lc
+  mention_token         code-await-merge      /lc
 
 signals:
   spec-await-merge      resets            changes

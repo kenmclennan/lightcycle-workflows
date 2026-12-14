@@ -64,7 +64,7 @@ hooks:
   pr_conflict_cap       await-merge     3
   pr_conflict_escalate  await-merge     gave-up
   pr_head_moved         await-merge     head-moved
-  mention_token         await-merge     @lc
+  mention_token         await-merge     /lc
 
 signals:
   open-pr           conflicts         ~conflict

@@ -275,10 +275,10 @@ hooks:
   ci_failure            feature-poll-ci       failed
   ci_failed_cap         feature-watch-ci      ci-failed      3  feature-review-ci
   review_rounds_cap     feature-watch-ci      review-rework  feature-review-ci
-  mention_token         spec-await-merge      @lc
-  mention_token         nochange-await-merge  @lc
-  mention_token         feature-await-merge   @lc
-  mention_token         code-await-merge      @lc
+  mention_token         spec-await-merge      /lc
+  mention_token         nochange-await-merge  /lc
+  mention_token         feature-await-merge   /lc
+  mention_token         code-await-merge      /lc
   pr_merge              amend-await-merge     scenario-merged
   pr_close              amend-await-merge     abandoned
   pr_feedback           amend-await-merge     amend-handle-feedback
@@ -293,7 +293,7 @@ hooks:
   ci_failure            amend-poll-ci         failed
   ci_failed_cap         amend-watch-ci        ci-failed      3  amend-review-ci
   review_rounds_cap     amend-watch-ci        review-rework  amend-review-ci
-  mention_token         amend-await-merge     @lc
+  mention_token         amend-await-merge     /lc
 
 signals:
   spec-await-merge          resets            changes

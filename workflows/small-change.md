@@ -99,7 +99,7 @@ hooks:
   ci_failure            poll-ci      failed
   ci_failed_cap         watch-ci     ci-failed  3  review-ci
   review_rounds_cap     watch-ci     review-rework  review-ci
-  mention_token         await-merge  @lc
+  mention_token         await-merge  /lc
 
 signals:
   open-pr           conflicts         ~conflict
