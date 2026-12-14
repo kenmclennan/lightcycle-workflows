@@ -77,7 +77,7 @@ The repo's `CLAUDE.md` (read explicitly at WORKSPACE, per step 2) carries what t
 
 Never merge.
 
-**Deferred findings.** This step records a finding it is not fixing when step 6 closes the step `deferred` with a finding in its `--note`.
+**Deferred findings.** This step records a finding it is not fixing whenever step 4 defers a trusted comment, or one point of it, whatever outcome the run then closes with, and before a park too. That covers a comment about something this PR does not change or the acceptance does not state, and one the merged spec decided against. This pass's findings include every entry already in your `[<stage>]` block, so carry them forward and add one per newly deferred comment or point, naming its comment link.
 
 @include deferred-findings
 
