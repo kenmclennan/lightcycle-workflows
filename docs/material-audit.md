@@ -8,6 +8,10 @@ A scheduled audit of the guidance entries and workflow bundles agents are told t
 
 The graph is `workflows/material-audit.md`; the step prompts are in `steps/*.md`.
 
+## Declines
+
+A finding the operator declines at `review-findings` stays declined while that finding stands. The `declines` output carries it from run to run, and a run drops a decline once its finding no longer appears. To withdraw one, write `withdraw <key>` in a later gate note, or attach the newest `declines` again without the entry.
+
 ## Flow
 
 Node shape shows who runs each stage: `[ agent-step ]` an ephemeral agent claims and completes it; `{{ human-gate }}` a human decides (the driver assists); `([ terminal ])` where the flow ends. Edge labels are outcomes.

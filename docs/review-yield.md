@@ -12,6 +12,10 @@ The graph is `workflows/review-yield.md`; the step prompts are in `steps/*.md`.
 
 The engine only reports a review stage once a step declares `review: <pass-outcome>` and its merge gate declares `sends-back: changes`. Until the bundle's review step and merge gate carry those two frontmatter lines, `lc review-yield` reports `stages: []` and a count of `undeclared_steps`, so every firing reads as no data. The analysis reports that plainly as "no declared review stages", never as a clean result. The two lines are filed separately as workflow work by the engine item that shipped the command.
 
+## Declines
+
+A proposal the operator declines at `review-findings` stays declined while its failure kind keeps escaping. The `declines` output carries it from run to run, and a run drops a decline once that kind has no real escape in its window. To withdraw one, write `withdraw <key>` in a later gate note, or attach the newest `declines` again without the entry.
+
 ## Flow
 
 Node shape shows who runs each stage: `[ agent-step ]` an ephemeral agent claims and completes it; `{{ human-gate }}` a human decides (the driver assists); `([ terminal ])` where the flow ends. Edge labels are outcomes.
@@ -32,4 +36,4 @@ flowchart TD
 
 ## State between runs
 
-The `metrics` and `replay-set` artifacts on each closed item are the only state. The next run finds them through the `previous:` line the guard writes into the item description.
+The `metrics`, `replay-set` and `declines` artifacts on each item are the only state. The next run finds `metrics` and `replay-set` through the `previous:` line the guard writes into the item description.
