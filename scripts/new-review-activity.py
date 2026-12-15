@@ -7,8 +7,11 @@ import sys
 
 import gitproc
 
-TITLE_PREFIX = "Review yield -"
-DATED_TITLE = re.compile(re.escape(TITLE_PREFIX) + r" \d{4}-\d{2}-\d{2}(\s|$)")
+TITLE_PREFIX = "Audit of agent review effectiveness -"
+OLD_TITLE_PREFIX = "Review yield -"
+DATED_TITLE = re.compile(
+    "(?:" + "|".join(re.escape(prefix) for prefix in (TITLE_PREFIX, OLD_TITLE_PREFIX)) + r") \d{4}-\d{2}-\d{2}(\s|$)"
+)
 
 
 def emit(obj):
@@ -70,7 +73,10 @@ def escape_key(row):
 
 def previous_item():
     best = None
-    for line in run(["lc", "search", TITLE_PREFIX]).splitlines():
+    lines = []
+    for prefix in (TITLE_PREFIX, OLD_TITLE_PREFIX):
+        lines.extend(run(["lc", "search", prefix]).splitlines())
+    for line in lines:
         fields = line.split(None, 3)
         if len(fields) == 4 and DATED_TITLE.match(fields[3]):
             number = int(re.sub(r"\D", "", fields[0].split(".")[0]) or 0)

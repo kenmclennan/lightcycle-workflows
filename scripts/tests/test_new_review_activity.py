@@ -126,6 +126,28 @@ class NewReviewActivityTest(ScriptCase):
 
         self.assertIn("previous: AUD-12", out["description"])
 
+    def test_previous_finds_an_old_prefix_item_when_no_new_prefix_item_exists(self):
+        search = "AUD-9   done   proj   Review yield - 2026-10-12\nAUD-12   done   proj   Review yield - 2026-10-19\n"
+
+        out = json.loads(self.guard(report(verdicts=[("LC-2.4", TODAY)]), search=search).stdout)
+
+        self.assertIn("previous: AUD-12", out["description"])
+
+    def test_previous_names_the_newest_of_old_and_new_prefix_items(self):
+        search = (
+            "AUD-12   done   proj   Review yield - 2026-10-19\n"
+            "AUD-20   done   proj   Audit of agent review effectiveness - 2026-10-26\n"
+        )
+
+        out = json.loads(self.guard(report(verdicts=[("LC-2.4", TODAY)]), search=search).stdout)
+
+        self.assertIn("previous: AUD-20", out["description"])
+
+    def test_filed_title_uses_the_new_prefix(self):
+        out = json.loads(self.guard(report(verdicts=[("LC-2.4", TODAY)])).stdout)
+
+        self.assertEqual(out["title"], "Audit of agent review effectiveness - " + TODAY)
+
     def test_previous_ignores_a_title_without_a_date(self):
         search = "AUD-7   backlogged   proj   Review yield - follow up\n"
 
