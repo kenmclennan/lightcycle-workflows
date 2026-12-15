@@ -27,6 +27,8 @@ CLOSING_REFERENCE = re.compile(
     r"(?P<reference>(?:[\w.-]+/[\w.-]+)?#\d+|https?://github\.com/[\w.-]+/[\w.-]+/issues/\d+)(?!\w)",
     re.IGNORECASE,
 )
+ERE_ESCAPE_GREP = re.compile(r"grep[ \t][^`\n]*-[a-zA-Z]*E[^`\n]*\\+[bBwWsS]")
+HUNK_HEADER = re.compile(r"^@@ -\S+ \+(\d+)")
 
 
 class Fail(Exception):
@@ -624,6 +626,27 @@ def refuse_closing_keywords(base):
         )
 
 
+def refuse_ere_escapes_in_markdown(base):
+    found = []
+    path, line = None, 0
+    for row in git("diff", "-U0", "--no-color", f"{base}...HEAD", "--", "*.md").splitlines():
+        if row.startswith("+++ "):
+            path = row[6:] if row.startswith("+++ b/") else None
+        elif row.startswith("@@"):
+            m = HUNK_HEADER.match(row)
+            line = int(m.group(1)) if m else 0
+        elif row.startswith("+") and path:
+            if ERE_ESCAPE_GREP.search(row[1:]):
+                found.append(f"{path}:{line}")
+            line += 1
+    if found:
+        raise Fail(
+            "added Markdown lines pass \\b, \\w or \\s to `grep -E` or `git grep -E`, which macOS "
+            f"treats as literal letters so the check matches nothing: {'; '.join(found)}. Use `-w` "
+            "for a whole word, or a POSIX class such as `[[:space:]]` or `[[:alnum:]_]`, then re-run."
+        )
+
+
 def refuse_closing_text(ctx):
     if not ctx.description:
         return
@@ -709,6 +732,7 @@ def main():
     base = base_ref()
     refuse_base_subject_repeat(base)
     refuse_closing_keywords(base)
+    refuse_ere_escapes_in_markdown(base)
 
     if code:
         ctx.tickets = ticket_lines(step, owner, repo, notes)

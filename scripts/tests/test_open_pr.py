@@ -333,6 +333,47 @@ class OpenPrTest(ScriptCase):
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn(f"{earlier} has 'fix: #7'", result.stderr)
 
+    def test_grep_with_an_ere_escape_in_an_added_markdown_line_is_refused(self):
+        self.feature_branch()
+        self.commit("spec.md", "Check: `git grep -n -E 'foo\\b' f`\n", "docs: add a spec")
+
+        result = self.run_script("open-pr.py")
+
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("spec.md:1", result.stderr)
+        self.assertIn("-w", result.stderr)
+        self.assertIn("[[:space:]]", result.stderr)
+        self.assertEqual(self.gh_calls(), [])
+
+    def test_grep_with_a_word_flag_in_an_added_markdown_line_is_accepted(self):
+        self.feature_branch()
+        self.commit("spec.md", "Check: `git grep -nwE 'foo' f`\n", "docs: add a spec")
+
+        result = self.run_script("open-pr.py")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_ere_escape_in_an_added_python_file_is_accepted(self):
+        self.feature_branch()
+        self.commit("tool.py", "PATTERN = 'grep -E foo\\b'\n", "feat: add a tool")
+
+        result = self.run_script("open-pr.py")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_unchanged_old_markdown_line_with_an_ere_escape_is_accepted(self):
+        sh("git", "checkout", "-b", "old", cwd=self.work)
+        self.commit("old.md", "`grep -E 'a\\s'`\n", "docs: old spec")
+        sh("git", "push", "origin", "old:main", cwd=self.work)
+        self.feature_branch()
+        (self.work / "old.md").write_text("`grep -E 'a\\s'`\nmore prose\n")
+        sh("git", "add", "old.md", cwd=self.work)
+        sh("git", "commit", "-m", "docs: extend", cwd=self.work)
+
+        result = self.run_script("open-pr.py")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_keyword_without_a_reference_and_reference_without_a_keyword_pass(self):
         self.feature_branch()
         self.commit(
