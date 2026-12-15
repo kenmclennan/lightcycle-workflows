@@ -36,4 +36,4 @@ flowchart TD
 
 ## State between runs
 
-The `metrics`, `replay-set` and `declines` artifacts on each item are the only state. The next run finds `metrics` and `replay-set` through the `previous:` line the guard writes into the item description.
+The `metrics`, `replay-set` and `declines` artifacts on each item are the only state. A run that failed or was abandoned attaches neither, so the next run reads each from the newest of the 10 most recent earlier items that holds it, following the `previous:` line the guard writes into the item description. Nothing is lost when a run fails.
