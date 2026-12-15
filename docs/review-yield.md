@@ -14,7 +14,7 @@ The engine only reports a review stage once a step declares `review: <pass-outco
 
 ## Declines
 
-A proposal the operator declines at `review-findings` stays declined while its failure kind keeps escaping. The `declines` output carries it from run to run, and a run drops a decline once that kind has no real escape in its window. To withdraw one, write `withdraw <key>` in a later gate note, or attach the newest `declines` again without the entry.
+When every proposal over a threshold is a standing decline, the run ends `clean` and the gate does not open; it opens only when at least one proposal is not already declined. A proposal the operator declines at `review-findings` stays declined while its failure kind keeps escaping. The `declines` output carries it from run to run, and a run drops a decline once that kind has no real escape in its window. To withdraw one, write `withdraw <key>` in a later gate note, or attach the newest `declines` again without the entry.
 
 ## Flow
 
