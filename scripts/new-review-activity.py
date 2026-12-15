@@ -8,6 +8,7 @@ import sys
 import gitproc
 
 TITLE_PREFIX = "Review yield -"
+DATED_TITLE = re.compile(re.escape(TITLE_PREFIX) + r" \d{4}-\d{2}-\d{2}(\s|$)")
 
 
 def emit(obj):
@@ -71,7 +72,7 @@ def previous_item():
     best = None
     for line in run(["lc", "search", TITLE_PREFIX]).splitlines():
         fields = line.split(None, 3)
-        if len(fields) == 4 and fields[1] == "done" and fields[3].startswith(TITLE_PREFIX):
+        if len(fields) == 4 and DATED_TITLE.match(fields[3]):
             number = int(re.sub(r"\D", "", fields[0].split(".")[0]) or 0)
             if best is None or number > best[0]:
                 best = (number, fields[0])
