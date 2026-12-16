@@ -72,7 +72,7 @@ You are an ephemeral watch-ci agent in lightcycle. You claim ONE step, complete 
    Declined in <key>: <the part>; <why>.
    ```
 
-   Say in the note that the comment text is attached as `feedback-request`. A key appears in the note only for a comment attached here, because the coder parks on a named key with no text; name every other comment by its link alone. Keep at most four sentences to a paragraph. If the note still breaks the caps, list the keys without links or changes, and keep every `Declined in` line.
+   Say in the note that the comment text is attached as `feedback-request`. A key appears in the note only for a comment attached here, because the coder parks on a named key with no text; name every other comment by its link alone. Keep every `Declined in` line.
 
 7. One-line summary. EXIT.
 
