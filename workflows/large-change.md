@@ -1,140 +1,131 @@
 ---
-summary: agreed spec and plan to merged - an agent loop builds and reviews each plan step as one pass, then one PR, one full CI run, an audit and a human spot-check
-when-to-use: a large, complex change whose specify spec and plan are already agreed, built as one PR with full CI only once
+summary: agreed spec and plan to merged - a planner scopes each pass, a coder builds it and a reviewer checks it, then one PR, full CI, a final review and a human merge
+when-to-use: a large, complex change whose specify spec and plan are already agreed, where the delivery must adjust to what the code turns up
 ---
 
 # Large-change
 
 One item, one id, one phase, one PR. The item's spec and plan were written and agreed with the
-specify skill and merged to the specs repo before the item was activated; `load-plan` checks they
-are agreed and starts the build. An agent loop builds each plan step as one pass: `build-step`
-writes the acceptance test of every requirement the step names and makes it pass, one requirement
-at a time, verified with targeted tests only, committing and pushing each at once; `review-step`,
-a fresh agent that reads only that pass's diff against the whole plan step, passes it or rejects
-it back. Progress lives in the `build-ledger` output. A pass the plan cannot answer,
-or one rejected again with nothing new, parks at `stuck-review`, where the driver rules or the
-human amends the spec or plan and the build resumes. No PR exists until the last step's pass
-passes, so no CI runs between passes. Then one PR opens and full CI runs once; a failure
-becomes a fix step in the same loop. `finish-audit` reads the whole change against the spec, plan
-and domain docs, and `finish-review` is the human's spot-check from a driver-written digest before
-the merge.
+specify skill and merged to the specs repo, and the driver attaches both to the item before it is
+activated. A planner owns delivery: each run reads the spec, the plan and the branch, then scopes
+the next pass, declares the work complete, or parks with a question when going on would change the
+spec or plan. A coder builds to the scope and commits locally, and a checkpoint reviewer reads that
+pass's diff: a rejection goes back to the coder, anything else goes to the planner. Nothing is
+pushed until the planner declares the work complete. Then one PR opens, CI runs, a final reviewer
+reads the whole change and a human decides the merge. A CI failure, a rejection from the final
+review and a change request at the gate all go back to the planner.
 
-entry: load-plan
+entry: planner
 
-requires: repo
-provides: spec plan build-ledger
+requires: repo spec plan
 
 workspace: project
 
 workspace:
-  build-open-pr  project
-  cleanup        project
+  code-open-pr  project
+  cleanup       project
 
 phase:
-  load-plan               code
-  build-step              code
-  review-step             code
-  stuck-review            code
-  build-open-pr           code
-  poll-ci                 code
-  watch-ci                code
-  review-ci               code
-  finish-audit            code
-  finish-review           code
-  finish-handle-feedback  code
-  resolve-conflict        code
-  review-conflict         code
-  cleanup                 code
+  planner               code
+  coder                 code
+  checkpoint-reviewer   code
+  code-open-pr          code
+  poll-ci               code
+  watch-ci              code
+  review-ci             code
+  final-reviewer        code
+  code-await-merge      code
+  code-handle-feedback  code
+  resolve-conflict      code
+  review-conflict       code
+  cleanup               code
 
 display:
-  load-plan               Checking spec and plan
-  build-step              Building a plan step
-  review-step             Reviewing a plan step
-  stuck-review            Build is stuck
-  build-open-pr           Opening PR
-  poll-ci                 Watching CI
-  watch-ci                Reviewing CI result
-  review-ci               CI needs a call
-  finish-audit            Auditing the change
-  finish-review           Spot-check the change
-  finish-handle-feedback  Reading feedback
-  resolve-conflict        Resolving conflict
-  review-conflict         Resolve conflict
-  cleanup                 Tidying up
+  planner               Planning
+  coder                 Writing code
+  checkpoint-reviewer   Reviewing Checkpoint
+  code-open-pr          Opening code PR
+  poll-ci               Watching CI
+  watch-ci              Reviewing CI result
+  review-ci             CI needs a call
+  final-reviewer        Final review
+  code-await-merge      Review PR
+  code-handle-feedback  Reading feedback
+  resolve-conflict      Resolving conflict
+  review-conflict       Resolve conflict
+  cleanup               Tidying up
 
 nodes:
-  build-open-pr           open-pr
-  finish-handle-feedback  handle-feedback
+  code-open-pr          open-pr
+  code-await-merge      await-merge
+  code-handle-feedback  handle-feedback
 
 edges:
-  load-plan               done           build-step     primary
-  build-step              done           review-step    primary
-  build-step              stuck          stuck-review
-  review-step             next           build-step
-  review-step             rejected       build-step
-  review-step             stuck          stuck-review
-  review-step             complete       build-open-pr  primary
-  stuck-review            ruled          build-step
-  stuck-review            amended        load-plan
-  stuck-review            abandoned
-  build-open-pr           done           poll-ci        primary
-  build-open-pr           conflicted     resolve-conflict
-  poll-ci                 conflicted     resolve-conflict
-  watch-ci                conflicted     resolve-conflict
-  poll-ci                 succeeded      watch-ci
-  poll-ci                 failed         watch-ci
-  watch-ci                done           finish-audit   primary
-  watch-ci                deferred       finish-audit
-  watch-ci                retried        poll-ci
-  watch-ci                ci-failed      build-step
-  watch-ci                review-rework  build-step
-  finish-audit            done           finish-review  primary
-  finish-audit            defects        build-step
-  finish-review           merged         cleanup
-  cleanup                 done
-  finish-review           changes        build-step
-  finish-review           conflicted     resolve-conflict
-  finish-review           gave-up        review-conflict
-  finish-review           head-moved     poll-ci
-  resolve-conflict        resolved       build-open-pr  primary
-  resolve-conflict        escalate       review-conflict
-  review-ci               reviewed
-  finish-handle-feedback  done
-  finish-handle-feedback  rework
-  review-conflict         resolved       build-open-pr  primary
+  planner               scoped         coder                primary
+  planner               complete       code-open-pr
+  coder                 done           checkpoint-reviewer  primary
+  coder                 stuck          planner
+  checkpoint-reviewer   accepted       planner
+  checkpoint-reviewer   rejected       coder
+  checkpoint-reviewer   stuck          planner
+  code-open-pr          done           poll-ci              primary
+  code-open-pr          conflicted     resolve-conflict
+  poll-ci               conflicted     resolve-conflict
+  watch-ci              conflicted     resolve-conflict
+  poll-ci               succeeded      watch-ci
+  poll-ci               failed         watch-ci
+  watch-ci              done           final-reviewer       primary
+  watch-ci              deferred       final-reviewer
+  watch-ci              retried        poll-ci
+  watch-ci              ci-failed      planner
+  watch-ci              review-rework  planner
+  final-reviewer        done           code-await-merge     primary
+  final-reviewer        rejected       planner
+  code-await-merge      merged         cleanup
+  cleanup               done
+  code-await-merge      changes        planner
+  code-await-merge      conflicted     resolve-conflict
+  code-await-merge      gave-up        review-conflict
+  code-await-merge      head-moved     poll-ci
+  resolve-conflict      resolved       code-open-pr         primary
+  resolve-conflict      escalate       review-conflict
+  review-ci             reviewed
+  code-handle-feedback  done
+  code-handle-feedback  rework
+  review-conflict       resolved       code-open-pr         primary
 
 hooks:
-  pr_merge              finish-review           merged
-  pr_close              finish-review           abandoned
-  pr_feedback           finish-review           finish-handle-feedback
-  pr_feedback_route     finish-handle-feedback  rework  changes
-  pr_conflict           finish-review           conflicted
-  pr_conflict_cap       finish-review           3
-  pr_conflict_escalate  finish-review           gave-up
-  pr_head_moved         finish-review           head-moved
-  pr_conflict           poll-ci                 conflicted
-  pr_conflict           watch-ci                conflicted
-  ci_success            poll-ci                 succeeded
-  ci_failure            poll-ci                 failed
-  ci_failed_cap         watch-ci                ci-failed      3  review-ci
-  review_rounds_cap     watch-ci                review-rework  review-ci
-  review_rounds_cap     review-step             rejected       stuck-review
-  review_rounds_cap     finish-audit            defects        stuck-review
-  mention_token         finish-review           /lc
+  pr_merge              code-await-merge      merged
+  pr_close              code-await-merge      abandoned
+  pr_feedback           code-await-merge      code-handle-feedback
+  pr_feedback_route     code-handle-feedback  rework  changes
+  pr_conflict           code-await-merge      conflicted
+  pr_conflict_cap       code-await-merge      3
+  pr_conflict_escalate  code-await-merge      gave-up
+  pr_head_moved         code-await-merge      head-moved
+  pr_conflict           poll-ci               conflicted
+  pr_conflict           watch-ci              conflicted
+  ci_success            poll-ci               succeeded
+  ci_failure            poll-ci               failed
+  ci_failed_cap         watch-ci              ci-failed      3  review-ci
+  review_rounds_cap     watch-ci              review-rework  review-ci
+  review_rounds_cap     checkpoint-reviewer   rejected       planner
+  mention_token         code-await-merge      /lc
 
 signals:
-  review-step       review_rounds     rejected
-  review-step       resets            rejected
-  build-open-pr     conflicts         ~conflict
-  poll-ci           conflicts         ~conflict
-  watch-ci          conflicts         ~conflict
-  finish-review     conflicts         ~conflict
-  watch-ci          review_rounds     review-rework
-  watch-ci          resets            ci-failed
-  watch-ci          resets            review-rework
-  finish-audit      review_rounds     defects
-  finish-review     resets            changes
-  resolve-conflict  resolve_attempts  escalate
+  checkpoint-reviewer  review_rounds     rejected
+  checkpoint-reviewer  resets            rejected
+  final-reviewer       review_rounds     rejected
+  final-reviewer       resets            rejected
+  code-open-pr         conflicts         ~conflict
+  poll-ci              conflicts         ~conflict
+  watch-ci             conflicts         ~conflict
+  code-await-merge     conflicts         ~conflict
+  watch-ci             review_rounds     review-rework
+  watch-ci             resets            ci-failed
+  watch-ci             resets            review-rework
+  code-await-merge     resets            changes
+  resolve-conflict     resolve_attempts  escalate
 
 disposition:
   merged     completed
