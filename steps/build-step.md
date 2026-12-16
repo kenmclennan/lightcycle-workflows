@@ -85,7 +85,7 @@ A pass whose step `plan.md` no longer has is never owed, whatever its lines say.
 
 To set work aside, never run a bare `git stash` and never drop or pop a stash by its index - the stash stack is shared with other sessions: make a WIP commit on the branch and undo it later with `git reset --soft HEAD~1`.
 
-**Required closing note.** The closing `--note` is never skipped: it names, in plain words within the plain-language limits, anything a person reading this pass must know - a decision taken that the spec did not dictate, a premise in the spec found wrong or a deviation from it (from BRIEF in `scope-and-code`, from SPEC in `build-workflow`), saying what was asked and what was done instead, or a request only partly met - or states "nothing to report" when there is none.
+**Required closing note.** The closing `--note` is never skipped: it names, in plain words, following the standard below, anything a person reading this pass must know - a decision taken that the spec did not dictate, a premise in the spec found wrong or a deviation from it (from BRIEF in `scope-and-code`, from SPEC in `build-workflow`), saying what was asked and what was done instead, or a request only partly met - or states "nothing to report" when there is none.
 
 **A rework from a PR comment: the attached comment text is the request.** When `inputs.previous.report` names comments by label (`inline:<id>`, `review:<id>` or `mention:<id>`), the request is the `value` of each `inputs.item` entry whose `name` is `feedback-request` and whose `label` is one of those labels, read in full and unchanged. The one-line gist beside a label is only a label for that comment: where gist and text differ, the text governs, and the gist never narrows, widens or reverses it. Act on every instruction in each text, prohibitions ("do not ...") as much as requests. The one exception is a report line beginning `Declined in <label>:`: it names a part of that text the requester refused, so do not act on that part. A named label with no `feedback-request` entry means the text did not arrive: do not work from the gist; `lc set STEP --state waiting --needs "feedback-request <label> is missing from inputs.item" --reason "<what the report named>"` and EXIT. A report that names no such label (a rework from CI or review) leaves this paragraph unused.
 
@@ -99,6 +99,6 @@ To set work aside, never run a bare `git stash` and never drop or pop a stash by
 
 @include deferred-findings
 
-The reflection, the `--note` on `lc done` and any `--needs` or `--reason` text you park with are read by a human or the next agent. They follow the standard below, except that the ceilings in rules 2 and 3 do not apply to the reflection.
+The reflection, the `--note` on `lc done` and any `--needs` or `--reason` text you park with are read by a human or the next agent. They follow the standard below.
 
 @include plain-language
