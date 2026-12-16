@@ -67,16 +67,18 @@ def limit_for(args):
     return LOCAL_LIMIT
 
 
-def _attempt(args, limit):
+def _attempt(args, limit, stdin=None):
     proc = subprocess.Popen(
         args,
+        stdin=None if stdin is None else subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
+        errors="surrogateescape",
         start_new_session=True,
     )
     try:
-        out, err = proc.communicate(timeout=limit)
+        out, err = proc.communicate(timeout=limit, **({} if stdin is None else {"input": stdin}))
     except subprocess.TimeoutExpired:
         try:
             os.killpg(proc.pid, signal.SIGKILL)
@@ -87,7 +89,7 @@ def _attempt(args, limit):
     return subprocess.CompletedProcess(args, proc.returncode, out, err)
 
 
-def run(args, *, timeout=None, retry=True):
+def run(args, *, timeout=None, retry=True, stdin=None):
     args = list(args)
     network = is_network(args)
     limit = timeout if timeout is not None else limit_for(args)
@@ -97,7 +99,7 @@ def run(args, *, timeout=None, retry=True):
     attempt = 0
     while True:
         attempt += 1
-        result = _attempt(args, limit)
+        result = _attempt(args, limit, stdin)
         if result is not None and result.returncode == 0:
             return result
         transient = result is None or any(t in (result.stderr or "") for t in TRANSIENT)

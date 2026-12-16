@@ -1,7 +1,9 @@
 import json
 import os
+import re
 import subprocess
 import unittest
+from pathlib import Path
 
 from tests.harness import (
     DESCRIPTION_BODY,
@@ -621,6 +623,69 @@ class OpenPrTest(ScriptCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(result.stdout, "")
         self.assertIn("scratch.txt", result.stderr)
+
+    def pushed_branch(self):
+        self.feature_branch()
+        self.assertEqual(self.run_script("open-pr.py").returncode, 0)
+
+    def rev_parse(self, ref):
+        return sh("git", "rev-parse", ref, cwd=self.work).stdout.strip()
+
+    def unpushed_by_the_step_block(self):
+        block = (Path(__file__).parents[2] / "shared" / "remote-head-sync.md").read_text()
+        command = re.search(r"Run `(key\(\) .+?)`, and go by", block).group(1)
+        sh("git", "fetch", "origin", cwd=self.work)
+        return sh("bash", "-c", command.replace("BRANCH", "feat/x"), cwd=self.work, check=False).stdout
+
+    def assert_local_head_is_pushed(self):
+        local = self.rev_parse("HEAD")
+        self.assertNotEqual(self.unpushed_by_the_step_block(), "")
+
+        result = self.run_script("open-pr.py")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.rev_parse("HEAD"), local)
+        self.assertEqual(self.rev_parse("origin/feat/x"), local)
+
+    def test_reworded_local_commit_is_kept_and_pushed(self):
+        self.pushed_branch()
+        sh("git", "commit", "--amend", "-m", "feat(x): add the thing\n\nnew body", cwd=self.work)
+
+        self.assert_local_head_is_pushed()
+
+    def test_empty_local_commit_is_kept_and_pushed(self):
+        self.feature_branch()
+        sh("git", "commit", "--allow-empty", "-m", "chore: revert once", cwd=self.work)
+        self.assertEqual(self.run_script("open-pr.py").returncode, 0)
+        sh("git", "commit", "--amend", "--allow-empty", "-m", "chore: revert again", cwd=self.work)
+
+        self.assert_local_head_is_pushed()
+
+    def test_branch_the_remote_rebased_is_reset_to_the_remote_head(self):
+        self.feature_branch()
+        self.commit("blob.bin", "a\0b", "feat(x): add a binary")
+        sh("git", "commit", "--allow-empty", "-m", "chore: empty", cwd=self.work)
+        self.assertEqual(self.run_script("open-pr.py").returncode, 0)
+        local = self.rev_parse("HEAD")
+        other = self.root / "other"
+        sh("git", "clone", "-b", "main", str(self.origin), str(other))
+        sh("git", "config", "user.name", "T", cwd=other)
+        sh("git", "config", "user.email", "t@example.com", cwd=other)
+        (other / "later.txt").write_text("later\n")
+        sh("git", "add", "later.txt", cwd=other)
+        sh("git", "commit", "-m", "chore: base moves", cwd=other)
+        sh("git", "push", "origin", "main", cwd=other)
+        sh("git", "checkout", "feat/x", cwd=other)
+        sh("git", "rebase", "main", cwd=other)
+        sh("git", "push", "--force", "origin", "feat/x", cwd=other)
+        remote = sh("git", "rev-parse", "HEAD", cwd=other).stdout.strip()
+        self.assertNotEqual(remote, local)
+        self.assertEqual(self.unpushed_by_the_step_block(), "")
+
+        result = self.run_script("open-pr.py")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.rev_parse("HEAD"), remote)
 
     def test_untracked_file_refuses_to_open_a_pr(self):
         self.feature_branch()
