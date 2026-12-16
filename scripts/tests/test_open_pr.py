@@ -717,6 +717,10 @@ class OpenPrNonMainBaseTest(ScriptCase):
 
 
 class CompletionRepliesTest(ScriptCase):
+    def set_phase(self, phase):
+        self.lc_show["phase"] = phase
+        self.lc_show["runs"][0]["phase"] = phase
+
     def decision(self, key, sha, decision="rework", path=None, watched="LC-1.3"):
         value = {"decision": decision, "sha": sha, "path": path, "watched": watched}
         return {"name": "feedback-decision", "label": key, "value": json.dumps(value)}
@@ -741,8 +745,9 @@ class CompletionRepliesTest(ScriptCase):
         history = [{**record, "step": earlier} for earlier in older]
         return {**record, "step": step, "history": history}
 
-    def feedback_step(self, step_id, outcome):
-        (self.stub / f"lc-show-{step_id}.json").write_text(json.dumps({"outcome": outcome}))
+    def feedback_step(self, step_id, outcome, phase="code"):
+        value = {"outcome": outcome, "phase": phase}
+        (self.stub / f"lc-show-{step_id}.json").write_text(json.dumps(value))
 
     def delivered(self, records):
         self.feedback_step("LC-1.2", "rework")
@@ -851,6 +856,39 @@ class CompletionRepliesTest(ScriptCase):
             note.endswith("no completion reply for mention:12, mention:13, inline:21: no feedback step delivered the request"),
             note,
         )
+
+    def test_only_a_request_delivered_in_the_running_phase_is_completed(self):
+        self.feedback_step("LC-1.5", "rework", phase="spec")
+        self.feedback_step("LC-1.6", "rework")
+        self.seed(
+            [
+                self.decision("mention:11", "b" * 40),
+                self.decision("mention:12", "b" * 40),
+                self.request("mention:11", "LC-1.5"),
+                self.request("mention:12", "LC-1.6"),
+            ],
+            deliver=False,
+            issue_comments=[],
+            review_comments=[],
+            reviews=[],
+        )
+
+        note = self.note(self.run_script("open-pr.py"))
+
+        self.assertEqual([c[4] for c in self.completions()], ["mention:12"])
+        self.assertNotIn("no completion reply", note)
+
+        self.set_phase("spec")
+        (self.stub / "lc-calls.jsonl").unlink()
+        self.lc_show["inputs"]["item"] = [
+            self.decision("mention:11", "b" * 40),
+            self.request("mention:11", "LC-1.5"),
+        ]
+        self.write_lc_show()
+
+        self.note(self.run_script("open-pr.py"))
+
+        self.assertEqual([c[4] for c in self.completions()], ["mention:11"])
 
     def test_a_delivery_by_any_version_of_the_request_counts(self):
         self.feedback_step("LC-1.5", "done")

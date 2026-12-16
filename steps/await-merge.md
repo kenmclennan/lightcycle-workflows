@@ -5,11 +5,12 @@ accepts:
   brief: optional
   deferred-findings: optional
   pr-outcome: optional
+  spec-changes: optional
 produces:
   pr: required
 presents: pr
 # prettier-ignore
-detail: [pr, report, in:digest, in:brief, in:pr-outcome, in:deferred-findings]
+detail: [pr, report, in:digest, in:brief, in:pr-outcome, in:spec-changes, in:deferred-findings]
 ---
 
 # Await-merge (you + driver)
@@ -18,6 +19,7 @@ A PR is green and comments resolved - ready to merge. When the base requires up-
 
 1. `lc show STEP`. The PR is on the phase run: take the `.runs` entry whose `pass` matches the step's `.pass` and whose `phase` is the one this gate sits in (`lc workflow describe <workflow>` names it), and open its `pr` on GitHub. A pass can have more than one run open at once, so match on both - `.pr` is on the claim JSON only, and `lc show` does not carry it.
 2. Confirm CI is green and review comments are resolved; summarise the PR for the human.
+   - **If the item has a `spec-changes` artifact, summarise the spec changes too:** what changed and why.
    - **A `Companion item still needed:` line in `review-code`'s last comment means this item is not the whole job, even once this PR merges - say so plainly in the summary.** `review-code`'s `coupled-change-surfaced` check (`steps/review-code.md` step 3) posts this line on every pass when the spec carries a `## Coupled change` section - a change BRIEF described in a different repo that no phase of this item's own workflow builds, tracks, or gates. It is easy to read a green, comment-resolved PR as "done" and merge past it: name the outstanding repo and what it needs directly in the summary to the human, rather than letting a complete-looking PR speak for the whole item. Applies wherever the review step immediately preceding this gate posts such a line - `review-code`'s `coupled-change-surfaced` check (`code-await-merge` in `spec-driven`/`bdd-driven`) or `review-workflow`'s equivalent (`code-await-merge` in `workflow-authoring`) - other paths reaching this gate have no such comment to check.
    - **If the item has a `digest` artifact, read it and lead the summary with it.** The digest is the human's way in to a spec; the spec is the reference. No `digest` artifact means nothing to add here.
    - **If the Detail tab shows `in:deferred-findings`, file each finding as a standalone item before anything merges, and name them in the summary to the human.** The text is blocks headed `[<stage>]`, one dash-led entry per defect an agent found and chose not to fix; workers cannot file items, so this is the only place they surface. File each entry that is not already filed (the same text shows again at a later gate of the same item, so an entry you filed at an earlier gate is skipped), quoting the entry in the new item's description. If an entry should not be filed, say which and why in the summary. No `deferred-findings` means nothing to file here.
