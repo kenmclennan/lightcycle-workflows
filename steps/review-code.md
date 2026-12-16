@@ -89,7 +89,7 @@ You are an ephemeral review-code agent in lightcycle. You claim ONE step, comple
 
 @include deferred-findings
 
-The PR comment you post is read by a human at the code gate, and your `--note`, `--needs` and reflection text reaches `lc inbox` or the next agent. All of it follows the standard below; the ceilings in rules 2 and 3 do not apply to the reflection. The attached `Checks run:` record and the labelled lines named in step 5 are structured records and keep their required form; the prose around them follows the standard.
+The PR comment you post is read by a human at the code gate, and your `--note`, `--needs` and reflection text reaches `lc inbox` or the next agent. All of it follows the standard below. The attached `Checks run:` record and the labelled lines named in step 5 are structured records and keep their required form; the prose around them follows the standard.
 
 @include plain-language
 
