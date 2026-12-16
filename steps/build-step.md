@@ -1,6 +1,5 @@
 ---
-model: opus
-effort: high
+model: sonnet
 principal-output: code
 accepts:
   spec: required
