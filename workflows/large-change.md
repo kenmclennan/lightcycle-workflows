@@ -55,6 +55,11 @@ display:
   review-conflict       Resolve conflict
   cleanup               Tidying up
 
+run-count:
+  planner              planner scoped
+  coder                planner scoped
+  checkpoint-reviewer  planner scoped
+
 nodes:
   code-open-pr          open-pr
   code-await-merge      await-merge

@@ -4,7 +4,7 @@
 
 **Use it when** a change is large and complex enough to need a written plan, its spec and plan are agreed, and the delivery should adjust to what the code turns up.
 
-**The loop.** The planner reads the spec, the plan and the branch, then writes a scope for the next pass, declares the work complete, or parks with a question. It may change the number of passes, their order, what each covers, and add work to unblock one. It never changes the spec or the plan without the human's word. The coder builds to the scope and commits locally. The checkpoint reviewer reads that pass's diff for bugs and drift.
+**The loop.** The planner reads the spec, the plan and the branch, then writes a scope for the next pass, declares the work complete, or parks with a question. It may change the number of passes, their order, what each covers, and add work to unblock one. It never changes the spec or the plan without the human's word. The coder builds to the scope and commits locally. The checkpoint reviewer reads that pass's diff for bugs and drift. From the second pass on, the item's Current work row shows the planner's pass (`2nd pass`, `3rd pass` and so on), counted as the passes the planner has scoped, so a planning step shows the last one scoped.
 
 **You are asked** to agree the spec and plan before activation, to answer the planner when it parks, and to decide the merge.
 
