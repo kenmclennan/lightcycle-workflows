@@ -6,10 +6,11 @@ accepts:
   plan: required
   scope: optional
   branch: optional
+  spec-changes: optional
   deferred-findings: optional
 produces:
   deferred-findings: optional
-detail: [outcome, report, in:scope, out:deferred-findings]
+detail: [outcome, report, in:scope, in:spec-changes, out:deferred-findings]
 ---
 
 # Checkpoint-reviewer
@@ -26,6 +27,7 @@ You are an ephemeral checkpoint-reviewer agent in lightcycle. You claim ONE step
    - **Drift:** from the scope, including anything it puts out of this pass, and from the spec and the plan's Technology, Architecture, Testing and Decisions.
    - **Done when:** run its checks and the guardrail checks the plan names that the repo has at this head, reading each command from the repo, and judge each by its exit status. An unmet measure is a defect.
    - **Weakened tests:** an existing test or check weakened, skipped, deleted or edited.
+   - **Spec changes:** `planner` changes scenarios and records each change in the `spec-changes` entry of `inputs.item`. A difference from `spec.md` that the record holds is neither drift nor a weakened test, and where a feature file and `spec.md` differ the file governs. A scenario edit the record does not hold is a defect.
 
 6. Attach your findings as the rule below says, then decide:
 

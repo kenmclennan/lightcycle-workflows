@@ -475,12 +475,12 @@ def split_by_delivery(eligible, step):
         for entry in (step.get("inputs") or {}).get("item", [])
         if entry.get("name") == "feedback-request"
     ]
-    outcomes = {}
+    shown = {}
 
-    def outcome(step_id):
-        if step_id not in outcomes:
-            outcomes[step_id] = json.loads(run(["lc", "show", step_id]).stdout).get("outcome")
-        return outcomes[step_id]
+    def show(step_id):
+        if step_id not in shown:
+            shown[step_id] = json.loads(run(["lc", "show", step_id]).stdout)
+        return shown[step_id]
 
     delivered, undelivered = [], []
     for key, kind, cid in eligible:
@@ -490,9 +490,10 @@ def split_by_delivery(eligible, step):
             if entry.get("label") == key
             for version in (entry, *(entry.get("history") or []))
         ]
-        if any(outcome(holder) == "rework" for holder in holders if holder):
+        reworked = [show(holder) for holder in holders if holder and show(holder).get("outcome") == "rework"]
+        if any(holder.get("phase") == step.get("phase") for holder in reworked):
             delivered.append((key, kind, cid))
-        else:
+        elif not reworked:
             undelivered.append(key)
     return delivered, undelivered
 

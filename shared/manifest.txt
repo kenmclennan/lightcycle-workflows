@@ -6,19 +6,20 @@ spec-amendment-read: build-workflow implement-features review-code review-workfl
 cross-item-gate: design-workflow scope-and-code spec-writer
 test-failure-kinds: implement-features resolve-conflict
 closing-note: build-workflow handle-feedback implement-features resolve-conflict scope-and-code watch-ci write-code guidance-writer coder
-remote-head-sync: amend-writer audit-engine-pin build-workflow check-entries design-workflow feature-writer guidance-writer implement-features resolve-conflict review-code review-conflict review-features review-workflow scope-and-code spec-writer watch-ci write-code planner coder checkpoint-reviewer final-reviewer
+remote-head-sync: amend-writer audit-engine-pin build-workflow check-entries design-workflow feature-writer guidance-writer implement-features resolve-conflict review-code review-conflict review-features review-workflow scope-and-code spec-writer watch-ci write-code planner coder checkpoint-reviewer final-reviewer spec-amender
 review-findings: review-code review-features review-workflow checkpoint-reviewer final-reviewer
 workflow-bundle-check: implement-features scope-and-code write-code
-base-ref: amend-writer audit-engine-pin build-workflow check-entries design-workflow feature-writer guidance-writer implement-features resolve-conflict review-code review-conflict review-features review-workflow scope-and-code spec-writer watch-ci write-code planner coder final-reviewer
+base-ref: amend-writer audit-engine-pin build-workflow check-entries design-workflow feature-writer guidance-writer implement-features resolve-conflict review-code review-conflict review-features review-workflow scope-and-code spec-writer watch-ci write-code planner coder final-reviewer spec-amender
 rework-request: spec-writer design-workflow write-code feature-writer implement-features amend-writer build-workflow scope-and-code guidance-writer audit-engine-pin planner
 rework-carry: write-code feature-writer implement-features amend-writer build-workflow scope-and-code guidance-writer audit-engine-pin
 static-checks: implement-features scope-and-code write-code coder
 ci-failed-rework: write-code implement-features feature-writer amend-writer build-workflow scope-and-code
 set-work-aside: build-workflow implement-features scope-and-code write-code coder
 specify-read: planner coder checkpoint-reviewer final-reviewer
+specify-format: planner coder checkpoint-reviewer final-reviewer spec-amender
 name-the-cause: scope-and-code write-code
 rename-check: amend-writer build-workflow feature-writer implement-features scope-and-code write-code
-specs-workspace: design-workflow spec-writer
+specs-workspace: design-workflow spec-writer spec-amender
 amendment-source-review: review-code review-workflow
 worker-checks: spec-writer design-workflow
 rearm-instruction: write-code implement-features feature-writer amend-writer build-workflow scope-and-code audit-engine-pin planner
