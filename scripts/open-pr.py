@@ -124,14 +124,42 @@ def fold_digest(item):
     return f"amended the uncommitted digest {paths[0]} into the spec commit"
 
 
+def commit_key(commit):
+    diff = run(["git", "diff-tree", "-p", "--full-index", commit]).stdout
+    patch = run(["git", "patch-id", "--stable"], stdin=diff).stdout[:40]
+    message = run(["git", "cat-file", "commit", commit]).stdout.partition("\n\n")[2]
+    return (patch, message)
+
+
 def commit_keys(revisions):
-    keys = set()
-    for commit in git("rev-list", "--no-merges", revisions).split():
-        diff = run(["git", "diff-tree", "-p", "--full-index", commit]).stdout
-        patch = run(["git", "patch-id", "--stable"], stdin=diff).stdout[:40]
-        message = run(["git", "cat-file", "commit", commit]).stdout.partition("\n\n")[2]
-        keys.add((patch, message))
-    return keys
+    return {commit_key(commit) for commit in git("rev-list", "--no-merges", revisions).split()}
+
+
+def foreign_remote_commits(branch):
+    if not git("rev-parse", "--verify", "-q", f"origin/{branch}", check=False):
+        return []
+    held = set()
+    for tip in sorted(set(git("reflog", "show", "--format=%H", branch, check=False).split())):
+        fork = git("merge-base", tip, "origin/HEAD", check=False)
+        if fork:
+            held |= commit_keys(f"{fork}..{tip}")
+    fork = git("merge-base", f"origin/{branch}", "origin/HEAD", check=False)
+    if not fork:
+        return []
+    commits = git("rev-list", "--no-merges", f"{fork}..origin/{branch}").split()
+    return [commit for commit in commits if commit_key(commit) not in held]
+
+
+def refuse_foreign_remote_commits(branch):
+    foreign = foreign_remote_commits(branch)
+    if not foreign:
+        return
+    listed = "; ".join(f"{commit[:7]} {git('log', '-1', '--format=%s', commit)}" for commit in foreign)
+    raise Fail(
+        f"local {branch} is at {git('rev-parse', 'HEAD')}, origin/{branch} is at "
+        f"{git('rev-parse', f'origin/{branch}')}, which holds commits the local branch has never held "
+        f"({listed}); bring them in with git cherry-pick, or push over them yourself, then re-run"
+    )
 
 
 def sync_to_remote(branch):
@@ -751,6 +779,7 @@ def main():
 
     existing = find_pr(owner, repo, branch)
     if existing:
+        refuse_foreign_remote_commits(branch)
         git("push", "--force-with-lease", "-u", "origin", branch)
         skipped = resync_existing(existing, owner, repo, item, ctx)
         notes.extend(f"managed block {name} skipped: its markers are unpaired" for name in skipped)
@@ -767,6 +796,7 @@ def main():
         conflict = rebase_onto_base(valid)
         if conflict:
             return conflict
+        refuse_foreign_remote_commits(branch)
         git("push", "--force-with-lease", "-u", "origin", branch)
         url = create_pr(owner, repo, branch, item, ctx)
         num = int(url.rstrip("/").rsplit("/", 1)[-1])

@@ -687,6 +687,139 @@ class OpenPrTest(ScriptCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.rev_parse("HEAD"), remote)
 
+    def other_clone(self):
+        other = self.root / "other"
+        sh("git", "clone", "-b", "feat/x", str(self.origin), str(other))
+        sh("git", "config", "user.name", "T", cwd=other)
+        sh("git", "config", "user.email", "t@example.com", cwd=other)
+        return other
+
+    def push_foreign_commit(self, other, name, subject):
+        (other / name).write_text(f"{name}\n")
+        sh("git", "add", name, cwd=other)
+        sh("git", "commit", "-m", subject, cwd=other)
+        sh("git", "push", "origin", "feat/x", cwd=other)
+        return sh("git", "rev-parse", "HEAD", cwd=other).stdout.strip()
+
+    def amend_local(self):
+        sh("git", "commit", "--amend", "-m", "feat(x): add the thing, amended", cwd=self.work)
+
+    def remote_head(self):
+        out = sh("git", "ls-remote", str(self.origin), "refs/heads/feat/x").stdout
+        return out.split()[0]
+
+    def writes_to_gh(self):
+        return [c for c in self.gh_calls() if c["method"] != "GET"]
+
+    def diverged_with_open_pr(self):
+        self.pushed_branch()
+        other = self.other_clone()
+        foreign = self.push_foreign_commit(other, "foreign.txt", "feat(x): a reviewer's commit")
+        self.amend_local()
+        return other, foreign
+
+    def test_remote_commit_beside_unpushed_local_work_fails_naming_both_heads(self):
+        _, foreign = self.diverged_with_open_pr()
+        local = self.rev_parse("HEAD")
+        writes = self.writes_to_gh()
+
+        result = self.run_script("open-pr.py")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertIn(local, result.stderr)
+        self.assertIn(foreign, result.stderr)
+        self.assertIn("a reviewer's commit", result.stderr)
+        self.assertEqual(self.writes_to_gh(), writes)
+        self.assertEqual(self.remote_head(), foreign)
+
+    def test_remote_commit_beside_unpushed_local_work_fails_with_no_pr_open(self):
+        self.feature_branch()
+        sh("git", "push", "-u", "origin", "feat/x", cwd=self.work)
+        other = self.other_clone()
+        foreign = self.push_foreign_commit(other, "foreign.txt", "feat(x): a reviewer's commit")
+        self.amend_local()
+        local = self.rev_parse("HEAD")
+
+        result = self.run_script("open-pr.py")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertIn(local, result.stderr)
+        self.assertIn(foreign, result.stderr)
+        self.assertEqual(self.writes_to_gh(), [])
+        self.assertEqual(self.remote_head(), foreign)
+
+    def test_remote_commit_already_cherry_picked_locally_is_pushed(self):
+        _, foreign = self.diverged_with_open_pr()
+        sh("git", "fetch", "origin", cwd=self.work)
+        sh("git", "cherry-pick", foreign, cwd=self.work)
+        local = self.rev_parse("HEAD")
+
+        result = self.run_script("open-pr.py")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.remote_head(), local)
+
+    def test_rebased_remote_with_amended_local_commit_is_pushed(self):
+        self.pushed_branch()
+        other = self.other_clone()
+        sh("git", "checkout", "main", cwd=other)
+        (other / "later.txt").write_text("later\n")
+        sh("git", "add", "later.txt", cwd=other)
+        sh("git", "commit", "-m", "chore: base moves", cwd=other)
+        sh("git", "push", "origin", "main", cwd=other)
+        sh("git", "checkout", "feat/x", cwd=other)
+        sh("git", "rebase", "main", cwd=other)
+        sh("git", "push", "--force", "origin", "feat/x", cwd=other)
+        self.amend_local()
+        self.assertEqual(self.foreign_by_the_step_block().strip(), "")
+
+        result = self.run_script("open-pr.py")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.remote_head(), self.rev_parse("HEAD"))
+
+    def test_only_the_unheld_remote_commit_is_named(self):
+        self.pushed_branch()
+        other = self.other_clone()
+        held = self.push_foreign_commit(other, "held.txt", "feat(x): held commit")
+        unheld = self.push_foreign_commit(other, "unheld.txt", "feat(x): unheld commit")
+        self.amend_local()
+        sh("git", "fetch", "origin", cwd=self.work)
+        sh("git", "cherry-pick", held, cwd=self.work)
+
+        result = self.run_script("open-pr.py")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unheld commit", result.stderr)
+        self.assertIn(unheld[:7], result.stderr)
+        self.assertNotIn(held[:7], result.stderr)
+        self.assertEqual(self.remote_head(), unheld)
+
+    def foreign_by_the_step_block(self):
+        block = (Path(__file__).parents[2] / "shared" / "remote-head-sync.md").read_text()
+        command = re.search(r"run `(git remote set-head .+?)`, and go by", block).group(1)
+        sh("git", "fetch", "origin", cwd=self.work)
+        return sh("bash", "-c", command.replace("BRANCH", "feat/x"), cwd=self.work, check=False).stdout
+
+    def test_block_command_names_a_commit_the_local_branch_never_held(self):
+        self.diverged_with_open_pr()
+
+        self.assertNotEqual(self.foreign_by_the_step_block().strip(), "")
+
+    def test_block_command_prints_nothing_when_nothing_is_foreign(self):
+        other, foreign = self.diverged_with_open_pr()
+        self.assertNotEqual(self.foreign_by_the_step_block().strip(), "")
+        sh("git", "cherry-pick", foreign, cwd=self.work)
+        self.assertEqual(self.foreign_by_the_step_block().strip(), "")
+
+    def test_block_command_prints_nothing_after_a_plain_amend(self):
+        self.pushed_branch()
+        self.amend_local()
+
+        self.assertEqual(self.foreign_by_the_step_block().strip(), "")
+
     def test_untracked_file_refuses_to_open_a_pr(self):
         self.feature_branch()
         (self.work / "digest.md").write_text("late\n")
