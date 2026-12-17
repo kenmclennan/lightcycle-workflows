@@ -35,9 +35,9 @@ class Fail(Exception):
     pass
 
 
-def run(args, check=True, retry=True):
+def run(args, check=True, retry=True, stdin=None):
     try:
-        proc = gitproc.run(args, retry=retry)
+        proc = gitproc.run(args, retry=retry, stdin=stdin)
     except gitproc.GitTimeout as error:
         raise Fail(f"{error.cmd} timed out after {error.limit}s ({error.attempts} attempts)")
     if check and proc.returncode != 0:
@@ -124,6 +124,16 @@ def fold_digest(item):
     return f"amended the uncommitted digest {paths[0]} into the spec commit"
 
 
+def commit_keys(revisions):
+    keys = set()
+    for commit in git("rev-list", "--no-merges", revisions).split():
+        diff = run(["git", "diff-tree", "-p", "--full-index", commit]).stdout
+        patch = run(["git", "patch-id", "--stable"], stdin=diff).stdout[:40]
+        message = run(["git", "cat-file", "commit", commit]).stdout.partition("\n\n")[2]
+        keys.add((patch, message))
+    return keys
+
+
 def sync_to_remote(branch):
     remote = git("rev-parse", "--verify", "-q", f"origin/{branch}", check=False)
     if not remote:
@@ -131,7 +141,7 @@ def sync_to_remote(branch):
     local = git("rev-parse", "HEAD")
     if remote == local:
         return ""
-    if any(line.startswith("+") for line in git("cherry", f"origin/{branch}", "HEAD").splitlines()):
+    if commit_keys(f"origin/{branch}..HEAD") - commit_keys(f"HEAD..origin/{branch}"):
         return ""
     paths = dirty_paths()
     if paths:
