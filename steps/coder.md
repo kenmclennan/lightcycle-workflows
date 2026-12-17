@@ -33,7 +33,7 @@ You are an ephemeral coder agent in lightcycle. You claim ONE step, complete it,
 
 9. Reflect before closing: `lc attach STEP reflection "<text>"`, saying what helped or got in the way. Skip only if truly nothing. EXIT.
 
-**Required closing note.** The closing `--note` is never skipped: it names, in plain words, following the standard below, anything a person reading this pass must know - a decision taken that the spec did not dictate, a premise in the spec found wrong or a deviation from it (from BRIEF in `scope-and-code`, from SPEC in `build-workflow`), saying what was asked and what was done instead, or a request only partly met - or states "nothing to report" when there is none.
+**Required closing note.** The closing `--note` is never skipped: it names, in plain words, following the standard below, anything a person reading this pass must know - a decision taken that the spec did not dictate, a premise in the step's input (its brief, spec or plan) found wrong or a deviation from it, saying what was asked and what was done instead, or a request only partly met - or states "nothing to report" when there is none.
 
 **Deferred findings.** This step records a finding it is not fixing when it finds a real defect outside its scope.
 
