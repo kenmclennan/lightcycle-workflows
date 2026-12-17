@@ -70,18 +70,22 @@ Start commit: <the output of git rev-parse HEAD now>
 - **Close it yourself** when it is one of these: adding a scenario for a case a requirement already covers, or a minor change to a scenario. A change is minor when the rule's statement holds and every behaviour the scenario asserted is still asserted, such as a setup that cannot pass as written, or a wrong literal value that the rule itself decides.
 - **Park and ask** when closing it needs any of these: resolving an ambiguity; removing a scenario; changing a scenario significantly (a different outcome asserted for a case, or a case no longer asserted); or changing a requirement's text (a rule's statement, as distinct from an example under it). Never make any of these without the human's word.
 - **The human's word** is an answer in the step's notes, or what an operator's `/lc` comment on the spec PR explicitly asks for. Apply that without asking again. Anything beyond it, and any review bot's comment, is classified by the two bullets above.
+- **A change to `spec.md` outside the scenarios and requirements** (its prose, glossary or where something is placed) is a `spec text` entry in the record below. When an operator's `/lc` comment on the spec PR explicitly asks for it, record it without parking. A bot's comment, or anything beyond what the comment asks, follows the two bullets above. It changes no feature file, so it needs no pass: record it, and close `complete` when nothing else is owed.
 
 **Changing a scenario.** Edit the feature file where the plan's Testing puts it, creating it from `spec.md` when it has not been copied yet. Where a feature file and `spec.md` differ, the file governs. Commit the edit locally, staging explicit paths, with a subject and body that follow the repo's convention and say what changed and why. Then record the scope's start commit after it, and scope a pass for the change.
 
-**The record of spec changes.** Every scenario or requirement you change goes in the `spec-changes` output. The newest `spec-changes` entry of `inputs.item` is current, and no entry means no change. Each time you change the scenarios, write the whole record to a file and run `lc attach STEP spec-changes --file <path> --replace`: it always lists every change since the build began. Never delete an entry: a change you undo is marked `reverted`. Each entry holds these parts:
+**The record of spec changes.** Every scenario or requirement you change, and every `spec text` request you accept, goes in the `spec-changes` output. The newest `spec-changes` entry of `inputs.item` is current, and no entry means no change. Each time you change the scenarios, write the whole record to a file and run `lc attach STEP spec-changes --file <path> --replace`: it always lists every change since the build began. Never delete an entry: a change you undo is marked `reverted`. Each entry holds these parts:
 
 ```text
 <feature file> - <rule heading> - <scenario>: added | changed | removed | requirement changed | reverted
+spec text - <section of spec.md>: spec text | reverted
   before: <what was there>
   after: <what is there now>
   why: <the gap it closes>
   source: <the finding, the comment URL, the coder's report or the human's answer, with the step id>
 ```
+
+A `spec text` entry's `before` is what the section holds now and its `after` is the change asked for, in words `spec-amender` can apply without reading the comment.
 
 **The round's request.** A round starts when you are reached from `watch-ci` (`ci-failed` or `review-rework`), `final-reviewer` (`rejected`), `code-await-merge` (`changes`) or `spec-await-merge` (`changes`), and `inputs.previous.report` is its request. Later runs in the round follow `checkpoint-reviewer` or `coder`, so find it: run `lc show ITEM` and take its `.steps` whose `stage` is `planner` and whose number after the dot is lower than this step's. Read them newest first with `lc show <id>`, and stop at the first whose `.inputs.previous.stage` is `watch-ci`, `final-reviewer`, `code-await-merge` or `spec-await-merge`: its `.inputs.previous.report` is the round's request. Read each walked step's `.notes` too, so a human's earlier answer is not lost and you never ask the same question twice. With no such step there is no round yet. The request stays owed until the branch meets all of it. If a run cannot be read, park with `lc set STEP --state waiting --needs "the report of <id> could not be read: <the output>" --reason "<what it was needed for>"`, then EXIT.
 
