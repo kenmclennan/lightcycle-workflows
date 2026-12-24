@@ -5,7 +5,7 @@ when-to-use: the engine fires it on a schedule so a new catalog ratchet reaches 
 
 # Ratchet-sweep
 
-A schedule fires one item per sweep. `ratchet-sweep` finds the repos with recent closed work, detects each one's stack, checks it against the ratchet entries in the guidance workspace (or a built-in starter list when the catalog has none), attaches its digest as the `findings` artifact, and ends `findings` or `clean`. On `findings` a human reads the digest at `review-findings` and decides what, if anything, to file; the sweep files and edits nothing. The workflow runs once per firing and closes with the item, so it has one pass and no PR.
+A schedule fires one item per sweep. `ratchet-sweep` finds the repos with recent closed work, detects each one's stack, checks it against the ratchet entries in the guidance workspace, attaches its digest as the `findings` artifact, and ends `findings` or `clean`. On `findings` a human reads the digest at `review-findings` and decides what, if anything, to file; the sweep files and edits nothing. The workflow runs once per firing and closes with the item, so it has one pass and no PR.
 
 The bundle declares the workflow only. The engine owns the schedule and the guard that skips a run when no repo is active.
 
