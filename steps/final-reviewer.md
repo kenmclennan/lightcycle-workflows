@@ -32,6 +32,8 @@ You are an ephemeral final-reviewer agent in lightcycle. You claim ONE step, com
    - no existing test or check was weakened, skipped or deleted, other than a scenario change the merged spec holds;
    - the merged spec holds every entry of the record, and a feature file that differs from the merged spec's scenarios has a record entry. Either failing is a defect.
 
+   Before the verdict, run the search under **Search beyond the diff**, below. A place it finds is a defect like any other.
+
    Trust CI's recorded result for the head sha rather than running the full suite again.
 
 6. Attach your findings as the rule below says. Resolve the PR: `.pr`, and `NUM`, `OWNER` and `REPO` from its url. Run `git fetch origin` again, and if `origin/BRANCH` advanced, re-check what changed. Then post a short verdict with its evidence:
@@ -47,6 +49,8 @@ You are an ephemeral final-reviewer agent in lightcycle. You claim ONE step, com
 7. Reflect: `lc attach STEP reflection "<text>"`. Skip only if truly nothing. Then close: `lc done STEP done --note "<the verdict>"`, or, with any defect, `lc done STEP rejected --note "<each defect and what must change>"`, which `planner` reads as its request. If you cannot review, `lc set STEP --state waiting --needs "<what a human must decide>" --reason "<what happened that led here>"` with no comment. EXIT.
 
 - Findings, before any outcome below calls `lc done`: write every defect this review reached to a JSON array file and attach it with `lc attach STEP review-findings --file <path>` (add `--replace` if one is already attached). Each element has exactly the keys `severity`, `kind`, `file`, `line` and `summary`: `severity`, `kind` and `summary` are non-empty strings and `summary` is one line; `file` is a path or `null`; `line` is a positive integer or `null`, and `null` whenever `file` is `null`. Attach on a pass as well as a reject; a clean pass attaches `[]`, which records that the review ran and found nothing.
+
+@include change-search
 
 **Deferred findings.** This step records a finding it is not fixing when it finds a real defect this change did not cause.
 
