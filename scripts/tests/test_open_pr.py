@@ -633,7 +633,8 @@ class OpenPrTest(ScriptCase):
 
     def unpushed_by_the_step_block(self):
         block = (Path(__file__).parents[2] / "shared" / "remote-head-sync.md").read_text()
-        command = re.search(r"Run `(key\(\) .+?)`, and go by", block).group(1)
+        definition = re.search(r"define `key` as `(key\(\) .+?)`\.", block).group(1)
+        command = definition + "; " + re.search(r"\*\*local check\*\*, `(.+?)`, and go by", block).group(1)
         sh("git", "fetch", "origin", cwd=self.work)
         return sh("bash", "-c", command.replace("BRANCH", "feat/x"), cwd=self.work, check=False).stdout
 
@@ -799,7 +800,8 @@ class OpenPrTest(ScriptCase):
 
     def foreign_by_the_step_block(self):
         block = (Path(__file__).parents[2] / "shared" / "remote-head-sync.md").read_text()
-        command = re.search(r"run `(git remote set-head .+?)`, and go by", block).group(1)
+        definition = re.search(r"define `key` as `(key\(\) .+?)`\.", block).group(1)
+        command = definition + "; " + re.search(r"\*\*remote check\*\*, `(git remote set-head .+?)`, and go by", block).group(1)
         sh("git", "fetch", "origin", cwd=self.work)
         return sh("bash", "-c", command.replace("BRANCH", "feat/x"), cwd=self.work, check=False).stdout
 
